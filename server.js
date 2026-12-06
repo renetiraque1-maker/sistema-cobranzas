@@ -2,6 +2,8 @@
 require('dotenv').config({ path: './.env' });
 
 const express = require('express');
+const helmet = require('helmet');
+const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
@@ -12,6 +14,30 @@ const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const supabase = supabaseAdmin;
 
 const app = express();
+// ────────────────────────────────────────────────────────
+// MIDDLEWARE DE SEGURIDAD (Valida el token de Supabase)
+// ────────────────────────────────────────────────────────
+const requireAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Acceso denegado. No hay token de sesión.' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+
+  if (error || !user) {
+    return res.status(401).json({ error: 'Token inválido o expirado.' });
+  }
+
+  req.user = user; // Guardamos el usuario para usarlo en las rutas si es necesario
+  next();
+};
+app.use(helmet({
+  contentSecurityPolicy: false, // Lo desactivamos aquí para no bloquear tus scripts inline o CDNs por ahora
+}));
+app.use(compression());
 const PORT = process.env.PORT || 3000;
 
 // ---------- SEGURIDAD BÁSICA ----------
@@ -27,6 +53,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+// Proteger TODAS las rutas de la API a partir de aquí
+app.use('/api', requireAuth);
 
 const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, max: 300,
@@ -238,8 +266,21 @@ app.delete('/cobranza/:id', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
     const id = parseInt(req.params.id);
     const { data: c, error: e1 } = await supabase.from('cobranzas').select('fecha').eq('id', id).single();
     if (e1 || !c) return res.status(404).json({ error: 'No encontrada' });
-    if (new Date(c.fecha).toDateString() !== new Date().toDateString())
+
+    const fechaStr = String(c.fecha);
+    const fechaSegura = fechaStr.endsWith('Z') || fechaStr.includes('+') ? fechaStr : fechaStr + 'Z';
+    const fechaBD = new Date(fechaSegura);
+    const fechaHoy = new Date();
+
+    // Forzar formato YYYY-MM-DD para comparar exactamente el día
+    const opciones = { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' };
+    const diaBD = fechaBD.toLocaleDateString('en-CA', opciones);
+    const diaHoy = fechaHoy.toLocaleDateString('en-CA', opciones);
+
+    if (diaBD !== diaHoy) {
         return res.status(403).json({ error: 'Solo del día actual' });
+    }
+
     const { error } = await supabase.from('cobranzas').delete().eq('id', id);
     if (error) return res.status(500).json({ error: error.message });
     res.json({ mensaje: 'Eliminada' });
@@ -380,7 +421,49 @@ app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), a
     res.json({ mensaje: '✅ Actualizado.', producto: mapearProducto(data[0]) });
 });
 
+
+// ---------- CATÁLOGO DE MODELOS ----------
+app.post('/catalogo/agregar', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
+    const { nombre_modelo, equipo, especificaciones, accesorios } = req.body;
+    if (!nombre_modelo || !especificaciones) {
+        return res.status(400).json({ error: 'Faltan campos obligatorios' });
+    }
+    const nuevo = {
+        nombre_modelo: nombre_modelo.toUpperCase().trim(),
+        equipo: equipo || 'Tablet',
+        especificaciones: especificaciones.trim(),
+        accesorios: accesorios ? accesorios.trim() : ''
+    };
+    const { data, error } = await supabase.from('catalogo_modelos').insert([nuevo]).select();
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ mensaje: '✅ Modelo agregado al catálogo', data });
+});
+
+app.get('/catalogo/listar', authenticate, async (req, res) => {
+    const { data, error } = await supabase.from('catalogo_modelos').select('*').order('nombre_modelo');
+    if (error) return res.status(500).json({ error: error.message });
+    res.json(data);
+});
+
+
+app.put('/catalogo/editar/:id', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
+    const { nombre_modelo, equipo, especificaciones, accesorios } = req.body;
+    const { error } = await supabase.from('catalogo_modelos')
+        .update({ nombre_modelo: nombre_modelo.toUpperCase().trim(), equipo, especificaciones, accesorios })
+        .eq('id', req.params.id);
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ mensaje: '✅ Modelo actualizado' });
+});
+
+app.delete('/catalogo/eliminar/:id', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
+    const { error } = await supabase.from('catalogo_modelos').delete().eq('id', req.params.id);
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ mensaje: '✅ Modelo eliminado' });
+});
+
 app.listen(PORT, () => {
+
+
     console.log(`🚀 Servidor en http://localhost:${PORT}`);
     console.log(`   Entorno: ${process.env.NODE_ENV || 'development'}`);
 });

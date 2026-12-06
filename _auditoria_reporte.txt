@@ -1,0 +1,452 @@
+══════════════════════════════════════════════════════════════
+📁 1. ESTRUCTURA DEL PROYECTO
+══════════════════════════════════════════════════════════════
+Total de archivos: 25
+Por extensión:
+   .js             7
+   .json           7
+   .html           6
+   (sin ext)       3
+   .png            1
+   .txt            1
+
+⚠️  Archivos sospechosos (backups / duplicados): 3
+   • public\index_backup_20261203_175612.html           122.9 KB
+   • server_backup_20261203_175612.js                   19.5 KB
+   • _backup_index_20261106_144514.html                 123.2 KB
+
+══════════════════════════════════════════════════════════════
+🏷️  2. IDs EN EL HTML
+══════════════════════════════════════════════════════════════
+IDs únicos: 158   |   Atributos id= totales: 158
+✅ Sin IDs duplicados.
+
+══════════════════════════════════════════════════════════════
+📜 3. CÓDIGO JAVASCRIPT DEL PROYECTO
+══════════════════════════════════════════════════════════════
+Archivos .js (sin backups): 3
+   • create-superuser.js                           3.0 KB
+   • db.js                                         1.0 KB
+   • server.js                                     21.4 KB
+
+Scripts inline en public/index.html: 2
+   • Inline #1: empieza en línea 918  (1657 líneas)
+   • Inline #2: empieza en línea 2636  (228 líneas)
+
+Scripts externos (<script src=...>) y su defer/async:
+   ⚠️  L14: https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js 
+   ⚠️  L15: https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js 
+   ⚠️  L16: https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js 
+   ⚠️  L18: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js 
+
+══════════════════════════════════════════════════════════════
+🔗 4. REFERENCIAS A IDs EN EL CÓDIGO JS
+══════════════════════════════════════════════════════════════
+Total de referencias: 338
+   getElementById         332
+   querySelector(#        6
+
+══════════════════════════════════════════════════════════════
+🚨 5. ERRORES CRÍTICOS: IDs USADOS EN JS PERO AUSENTES EN EL HTML
+══════════════════════════════════════════════════════════════
+   (Estos producen: Cannot read properties of null)
+
+   ❌ "ext_pdf_total"  (1 referencia/s)
+       → public/index.html (inline #1):1756  [getElementById]
+
+   ❌ "select_modelo"  (1 referencia/s)
+       → public/index.html (inline #2):2661  [getElementById]
+
+   ❌ "nc_especificaciones"  (1 referencia/s)
+       → public/index.html (inline #2):2856  [getElementById]
+
+   ❌ "nc_accesorios"  (2 referencia/s)
+       → public/index.html (inline #2):2857  [getElementById]
+       → public/index.html (inline #2):2858  [getElementById]
+
+🔍 CONTEXTO DE CADA ERROR:
+
+   ─── public/index.html (inline #1):1756  ("ext_pdf_total") ───
+       1754 |         document.getElementById('ext_pdf_equipo').textContent = equipo || '-';
+       1755 |         document.getElementById('ext_pdf_marca').textContent = marca || '-';
+   👉  1756 |         document.getElementById('ext_pdf_total').textContent = total;
+       1757 |         document.getElementById('ext_pdf_total_final').textContent = total;
+       1758 |         document.getElementById('ext_fecha_emision').textContent = new Date().toLocaleString('es-BO');
+
+   ─── public/index.html (inline #2):2661  ("select_modelo") ───
+       2659 |                 const datalistModelos = document.getElementById('lista_modelos');
+       2660 |                 const selectTipo = document.getElementById('cat_equipo_select');
+   👉  2661 |                 const selectProforma = document.getElementById('select_modelo');
+       2662 |                 
+       2663 |                 tbody.innerHTML = '';
+
+   ─── public/index.html (inline #2):2856  ("nc_especificaciones") ───
+       2854 |             document.getElementById('nc_equipo').value = data.equipo || '';
+       2855 |             document.getElementById('nc_marca').value = data.nombre_modelo || '';
+   👉  2856 |             document.getElementById('nc_especificaciones').value = data.especificaciones || '';
+       2857 |             if(document.getElementById('nc_accesorios')) {
+       2858 |                 document.getElementById('nc_accesorios').value = data.accesorios || '';
+
+   ─── public/index.html (inline #2):2857  ("nc_accesorios") ───
+       2855 |             document.getElementById('nc_marca').value = data.nombre_modelo || '';
+       2856 |             document.getElementById('nc_especificaciones').value = data.especificaciones || '';
+   👉  2857 |             if(document.getElementById('nc_accesorios')) {
+       2858 |                 document.getElementById('nc_accesorios').value = data.accesorios || '';
+       2859 |             }
+
+   ─── public/index.html (inline #2):2858  ("nc_accesorios") ───
+       2856 |             document.getElementById('nc_especificaciones').value = data.especificaciones || '';
+       2857 |             if(document.getElementById('nc_accesorios')) {
+   👉  2858 |                 document.getElementById('nc_accesorios').value = data.accesorios || '';
+       2859 |             }
+       2860 |         }
+
+══════════════════════════════════════════════════════════════
+💡 6. IDs EN EL HTML SIN USO EN JS (posible dead code)
+══════════════════════════════════════════════════════════════
+Total: 13/158
+   • extractoContenido                   (línea 459)
+   • extractoClienteInfo                 (línea 460)
+   • extractoTabla                       (línea 466)
+   • resumenFinanciero                   (línea 496)
+   • reporteResumen                      (línea 526)
+   • reporteTabla                        (línea 542)
+   • deudoresTabla                       (línea 614)
+   • reportePDF                          (línea 808)
+   • rep_pdf_total_pagos                 (línea 826)
+   • rep_pdf_total_monto                 (línea 830)
+   • rep_pdf_clientes                    (línea 834)
+   • reportePdfTbody                     (línea 852)
+   • rep_pdf_total_final                 (línea 856)
+
+══════════════════════════════════════════════════════════════
+⚠️  7. getElementById SIN VERIFICACIÓN DE NULL
+══════════════════════════════════════════════════════════════
+   (Patrón: getElementById(...).algo  — falla si el nodo no existe)
+   ⚠️  public/index.html (inline #1):942  document.getElementById('userEmail').textContent = getUserEmail();
+   ⚠️  public/index.html (inline #1):945  document.getElementById('userRoleBadge').textContent = role;
+   ⚠️  public/index.html (inline #1):947  document.getElementById('btnCapital').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):948  document.getElementById('btnNuevoCliente').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):949  document.getElementById('btnRetirarGanancia').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):950  document.getElementById('btnEditar').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):951  document.getElementById('btnGestionarUsuarios').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):952  document.getElementById('btnCatalogo').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):954  document.getElementById('btnCapital').style.display = 'none';
+   ⚠️  public/index.html (inline #1):955  document.getElementById('btnNuevoCliente').style.display = 'none';
+   ⚠️  public/index.html (inline #1):956  document.getElementById('btnRetirarGanancia').style.display = 'none';
+   ⚠️  public/index.html (inline #1):957  document.getElementById('btnEditar').style.display = 'none';
+   ⚠️  public/index.html (inline #1):958  document.getElementById('btnGestionarUsuarios').style.display = 'none';
+   ⚠️  public/index.html (inline #1):1030  document.getElementById('reporte_fecha_desde').value = hace30.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):1031  document.getElementById('reporte_fecha_hasta').value = hoy.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):1032  document.getElementById('deudores_mes').value = hoy.getMonth() + 1;
+   ⚠️  public/index.html (inline #1):1033  document.getElementById('deudores_anio').value = hoy.getFullYear();
+   ⚠️  public/index.html (inline #1):1034  document.getElementById('ret_fecha').value = hoy.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):1035  document.getElementById('ret_hora').value = hoy.toTimeString().slice(0,5);
+   ⚠️  public/index.html (inline #1):1096  document.getElementById('c_literal').value = numeroALiteral(valor);
+   ⚠️  public/index.html (inline #1):1101  document.getElementById('c_mes').value = meses[new Date().getMonth()];
+   ⚠️  public/index.html (inline #1):1108  document.getElementById('modalCapital').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):1113  document.getElementById('modalCapital').style.display = 'none';
+   ⚠️  public/index.html (inline #1):1137  const inversionista = document.getElementById('cap_nombre').value.trim();
+   ⚠️  public/index.html (inline #1):1138  const monto = document.getElementById('cap_monto').value;
+   ⚠️  public/index.html (inline #1):1139  const fecha = document.getElementById('cap_fecha').value;
+   ⚠️  public/index.html (inline #1):1140  const observacion = document.getElementById('cap_obs').value.trim();
+   ⚠️  public/index.html (inline #1):1154  document.getElementById('cap_nombre').value = '';
+   ⚠️  public/index.html (inline #1):1155  document.getElementById('cap_monto').value = '';
+   ⚠️  public/index.html (inline #1):1156  document.getElementById('cap_fecha').value = '';
+   ⚠️  public/index.html (inline #1):1157  document.getElementById('cap_obs').value = '';
+   ⚠️  public/index.html (inline #1):1180  document.getElementById('nc_ci').readOnly = false;
+   ⚠️  public/index.html (inline #1):1182  document.getElementById('modalCliente').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):1183  const ci = document.getElementById('buscar_ci').value.trim();
+   ⚠️  public/index.html (inline #1):1190  document.getElementById('nc_ci').value = p.ci || '';
+   ⚠️  public/index.html (inline #1):1191  document.getElementById('nc_ci').readOnly = true;
+   ⚠️  public/index.html (inline #1):1192  document.getElementById('nc_nombre').value = p.cliente || '';
+   ⚠️  public/index.html (inline #1):1193  document.getElementById('nc_direccion').value = p.direccion || '';
+   ⚠️  public/index.html (inline #1):1194  document.getElementById('nc_equipo').value = '';
+   ⚠️  public/index.html (inline #1):1195  document.getElementById('nc_marca').value = '';
+   ⚠️  public/index.html (inline #1):1196  document.getElementById('nc_imei').value = '';
+   ⚠️  public/index.html (inline #1):1197  document.getElementById('nc_cuotas').value = '';
+   ⚠️  public/index.html (inline #1):1198  document.getElementById('nc_monto').value = '';
+   ⚠️  public/index.html (inline #1):1199  document.getElementById('nc_monto_total').value = '';
+   ⚠️  public/index.html (inline #1):1200  document.getElementById('nc_costo_bruto').value = '';
+   ⚠️  public/index.html (inline #1):1201  document.getElementById('nc_ganancia').value = '';
+   ⚠️  public/index.html (inline #1):1206  document.getElementById('nc_ci').readOnly = false;
+   ⚠️  public/index.html (inline #1):1207  document.getElementById('nc_ci').value = '';
+   ⚠️  public/index.html (inline #1):1208  document.getElementById('nc_nombre').value = '';
+   ⚠️  public/index.html (inline #1):1209  document.getElementById('nc_direccion').value = '';
+   ⚠️  public/index.html (inline #1):1210  document.getElementById('nc_equipo').value = '';
+   ⚠️  public/index.html (inline #1):1211  document.getElementById('nc_marca').value = '';
+   ⚠️  public/index.html (inline #1):1212  document.getElementById('nc_imei').value = '';
+   ⚠️  public/index.html (inline #1):1213  document.getElementById('nc_cuotas').value = '';
+   ⚠️  public/index.html (inline #1):1214  document.getElementById('nc_monto').value = '';
+   ⚠️  public/index.html (inline #1):1215  document.getElementById('nc_monto_total').value = '';
+   ⚠️  public/index.html (inline #1):1216  document.getElementById('nc_costo_bruto').value = '';
+   ⚠️  public/index.html (inline #1):1217  document.getElementById('nc_ganancia').value = '';
+   ⚠️  public/index.html (inline #1):1222  document.getElementById('modalCliente').style.display = 'none';
+   ⚠️  public/index.html (inline #1):1224  document.getElementById('nc_ci').readOnly = false;
+   ⚠️  public/index.html (inline #1):1236  document.getElementById('nc_ci').value = p.ci;
+   ⚠️  public/index.html (inline #1):1237  document.getElementById('nc_ci').readOnly = true;
+   ⚠️  public/index.html (inline #1):1238  document.getElementById('nc_nombre').value = p.cliente;
+   ⚠️  public/index.html (inline #1):1239  document.getElementById('nc_direccion').value = p.direccion;
+   ⚠️  public/index.html (inline #1):1240  document.getElementById('nc_equipo').value = p.equipo;
+   ⚠️  public/index.html (inline #1):1241  document.getElementById('nc_marca').value = p.marcaModelo;
+   ⚠️  public/index.html (inline #1):1242  document.getElementById('nc_imei').value = p.imei;
+   ⚠️  public/index.html (inline #1):1243  document.getElementById('nc_cuotas').value = p.totalCuotas;
+   ⚠️  public/index.html (inline #1):1244  document.getElementById('nc_f_inicio').value = p.fechaInicio ? p.fechaInicio.split('T')[0] : '';
+   ⚠️  public/index.html (inline #1):1245  document.getElementById('nc_f_fin').value = p.fechaFin ? p.fechaFin.split('T')[0] : '';
+   ⚠️  public/index.html (inline #1):1246  document.getElementById('nc_monto').value = p.cuotaMonto;
+   ⚠️  public/index.html (inline #1):1247  document.getElementById('nc_monto_total').value = p.montoTotal;
+   ⚠️  public/index.html (inline #1):1248  document.getElementById('nc_costo_bruto').value = p.precioCostoBruto || '';
+   ⚠️  public/index.html (inline #1):1249  document.getElementById('nc_ganancia').value = p.ganancia || '0.00';
+   ⚠️  public/index.html (inline #1):1250  document.getElementById('nc_origen').value = p.origenCapital || '';
+   ⚠️  public/index.html (inline #1):1257  document.getElementById('modalCliente').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):1260  document.getElementById('nc_costo_bruto').addEventListener('input', calcularGanancia);
+   ⚠️  public/index.html (inline #1):1261  document.getElementById('nc_monto_total').addEventListener('input', calcularGanancia);
+   ⚠️  public/index.html (inline #1):1264  const costo = parseFloat(document.getElementById('nc_costo_bruto').value) || 0;
+   ⚠️  public/index.html (inline #1):1265  const total = parseFloat(document.getElementById('nc_monto_total').value) || 0;
+   ⚠️  public/index.html (inline #1):1267  document.getElementById('nc_ganancia').value = ganancia > 0 ? ganancia.toFixed(2) : '0.00';
+   ⚠️  public/index.html (inline #1):1270  document.getElementById('formNuevoCliente').addEventListener('submit', async function(e) {
+   ⚠️  public/index.html (inline #1):1274  const costoBruto = parseFloat(document.getElementById('nc_costo_bruto').value) || 0;
+   ⚠️  public/index.html (inline #1):1275  const montoTotal = parseFloat(document.getElementById('nc_monto_total').value) || 0;
+   ⚠️  public/index.html (inline #1):1276  const origen = document.getElementById('nc_origen').value;
+   ⚠️  public/index.html (inline #1):1307  document.getElementById('buscar_ci').value = datosClienteActual.ci;
+   ⚠️  public/index.html (inline #1):1320  const ci = document.getElementById('nc_ci').value.trim();
+   ⚠️  public/index.html (inline #1):1325  const costoBruto = parseFloat(document.getElementById('nc_costo_bruto').value) || 0;
+   ⚠️  public/index.html (inline #1):1326  const montoTotal = parseFloat(document.getElementById('nc_monto_total').value) || 0;
+   ⚠️  public/index.html (inline #1):1335  const origen = document.getElementById('nc_origen').value;
+   ⚠️  public/index.html (inline #1):1348  let nombreCliente = document.getElementById('nc_nombre').value.toUpperCase().trim();
+   ⚠️  public/index.html (inline #1):1356  direccion: document.getElementById('nc_direccion').value.toUpperCase().trim(),
+   ⚠️  public/index.html (inline #1):1357  equipo: document.getElementById('nc_equipo').value.toUpperCase().trim(),
+   ⚠️  public/index.html (inline #1):1358  marcaModelo: document.getElementById('nc_marca').value.toUpperCase().trim(),
+   ⚠️  public/index.html (inline #1):1359  imei: document.getElementById('nc_imei').value.trim(),
+   ⚠️  public/index.html (inline #1):1360  totalCuotas: parseInt(document.getElementById('nc_cuotas').value) || 0,
+   ⚠️  public/index.html (inline #1):1361  fechaInicio: document.getElementById('nc_f_inicio').value,
+   ⚠️  public/index.html (inline #1):1362  fechaFin: document.getElementById('nc_f_fin').value,
+   ⚠️  public/index.html (inline #1):1363  cuotaMonto: parseFloat(document.getElementById('nc_monto').value) || 0,
+   ⚠️  public/index.html (inline #1):1377  document.getElementById('formNuevoCliente').reset();
+   ⚠️  public/index.html (inline #1):1379  document.getElementById('buscar_ci').value = nuevo.ci;
+   ⚠️  public/index.html (inline #1):1394  const query = document.getElementById('buscar_ci').value.trim();
+   ⚠️  public/index.html (inline #1):1415  document.getElementById('buscar_ci').value = productos[0].ci;
+   ⚠️  public/index.html (inline #1):1430  document.getElementById('buscar_ci').value = productos[index].ci;
+   ⚠️  public/index.html (inline #1):1444  document.getElementById('buscar_ci').value = producto.ci;
+   ⚠️  public/index.html (inline #1):1445  document.getElementById('c_nombre').value = producto.cliente || '';
+   ⚠️  public/index.html (inline #1):1446  document.getElementById('c_direccion').value = producto.direccion || '';
+   ⚠️  public/index.html (inline #1):1447  document.getElementById('c_equipo').value = producto.equipo || '';
+   ⚠️  public/index.html (inline #1):1448  document.getElementById('c_marca').value = producto.marcaModelo || '';
+   ⚠️  public/index.html (inline #1):1449  document.getElementById('c_imei').value = producto.imei || '';
+   ⚠️  public/index.html (inline #1):1452  document.getElementById('c_cuota').value = cuotaMonto;
+   ⚠️  public/index.html (inline #1):1455  document.getElementById('estado_progreso').value = `ðŸ“± ${producto.equipo} | ${producto.marcaModelo} | Cuotas
+   ⚠️  public/index.html (inline #1):1459  document.getElementById('btnExtracto').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):1460  document.getElementById('btnEliminar').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):1461  document.getElementById('btnEditar').style.display = 'inline-flex';
+   ⚠️  public/index.html (inline #1):1472  document.getElementById('c_num_cuota').value = proximaCuota;
+   ⚠️  public/index.html (inline #1):1538  const texto = document.getElementById('buscar_historial').value.toLowerCase().trim();
+   ⚠️  public/index.html (inline #1):1581  document.getElementById('resumen_cliente_nombre').textContent = `${datosClienteActual.cliente} - ${datosClient
+   ⚠️  public/index.html (inline #1):1582  document.getElementById('resumen_cuotas_pagadas').textContent = `${pagosRealizados}/${totalCuotas}`;
+   ⚠️  public/index.html (inline #1):1583  document.getElementById('resumen_total_pagado').textContent = `${totalPagado.toFixed(2)} Bs.`;
+   ⚠️  public/index.html (inline #1):1584  document.getElementById('resumen_saldo_pendiente').textContent = `${saldoPendiente.toFixed(2)} Bs.`;
+   ⚠️  public/index.html (inline #1):1585  document.getElementById('resumen_proxima_cuota').textContent = proximaCuotaTexto;
+   ⚠️  public/index.html (inline #1):1590  document.getElementById('resumen_barra_progreso').style.width = `${Math.min(porcentaje, 100)}%`;
+   ⚠️  public/index.html (inline #1):1599  const nombre = document.getElementById('c_nombre').value;
+   ⚠️  public/index.html (inline #1):1600  const equipo = document.getElementById('c_equipo').value;
+   ⚠️  public/index.html (inline #1):1608  document.getElementById('buscar_ci').value = clienteCargadoCI;
+   ⚠️  public/index.html (inline #1):1640  document.getElementById('recibo_num').value = data.siguiente || '000100';
+   ⚠️  public/index.html (inline #1):1643  document.getElementById('recibo_num').value = '000100';
+   ⚠️  public/index.html (inline #1):1650  if (!document.getElementById('c_nombre').value) return alert('Busca un cliente primero.');
+   ⚠️  public/index.html (inline #1):1651  const numRecibo = document.getElementById('recibo_num').value;
+   ⚠️  public/index.html (inline #1):1661  cliente: document.getElementById('c_nombre').value,
+   ⚠️  public/index.html (inline #1):1663  direccion: document.getElementById('c_direccion').value,
+   ⚠️  public/index.html (inline #1):1664  equipo: document.getElementById('c_equipo').value,
+   ⚠️  public/index.html (inline #1):1665  marcaModelo: document.getElementById('c_marca').value,
+   ⚠️  public/index.html (inline #1):1666  imei: document.getElementById('c_imei').value,
+   ⚠️  public/index.html (inline #1):1667  cuota: document.getElementById('c_cuota').value,
+   ⚠️  public/index.html (inline #1):1668  mes: document.getElementById('c_mes').value,
+   ⚠️  public/index.html (inline #1):1669  estadoCuota: document.getElementById('c_num_cuota').value,
+   ⚠️  public/index.html (inline #1):1670  montoLiteral: document.getElementById('c_literal').value,
+   ⚠️  public/index.html (inline #1):1671  observaciones: document.getElementById('c_obs').value
+   ⚠️  public/index.html (inline #1):1699  const cliente = document.getElementById('c_nombre').value;
+   ⚠️  public/index.html (inline #1):1701  const direccion = document.getElementById('c_direccion').value;
+   ⚠️  public/index.html (inline #1):1702  const equipo = document.getElementById('c_equipo').value;
+   ⚠️  public/index.html (inline #1):1703  const marca = document.getElementById('c_marca').value;
+   ⚠️  public/index.html (inline #1):1705  document.getElementById('ext_cliente').textContent = cliente;
+   ⚠️  public/index.html (inline #1):1706  document.getElementById('ext_ci').textContent = ci;
+   ⚠️  public/index.html (inline #1):1707  document.getElementById('ext_direccion').textContent = direccion || '-';
+   ⚠️  public/index.html (inline #1):1708  document.getElementById('ext_equipo').textContent = equipo || '-';
+   ⚠️  public/index.html (inline #1):1709  document.getElementById('ext_marca').textContent = marca || '-';
+   ⚠️  public/index.html (inline #1):1729  document.getElementById('ext_total').textContent = total.toFixed(2);
+   ⚠️  public/index.html (inline #1):1731  document.getElementById('modalExtracto').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):1735  document.getElementById('modalExtracto').style.display = 'none';
+   ⚠️  public/index.html (inline #1):1751  document.getElementById('ext_pdf_cliente').textContent = cliente;
+   ⚠️  public/index.html (inline #1):1752  document.getElementById('ext_pdf_ci').textContent = ci;
+   ⚠️  public/index.html (inline #1):1753  document.getElementById('ext_pdf_direccion').textContent = direccion || '-';
+   ⚠️  public/index.html (inline #1):1754  document.getElementById('ext_pdf_equipo').textContent = equipo || '-';
+   ⚠️  public/index.html (inline #1):1755  document.getElementById('ext_pdf_marca').textContent = marca || '-';
+   ⚠️  public/index.html (inline #1):1756  document.getElementById('ext_pdf_total').textContent = total;
+   ⚠️  public/index.html (inline #1):1757  document.getElementById('ext_pdf_total_final').textContent = total;
+   ⚠️  public/index.html (inline #1):1758  document.getElementById('ext_fecha_emision').textContent = new Date().toLocaleString('es-BO');
+   ⚠️  public/index.html (inline #1):1776  document.getElementById('loadingOverlay').classList.add('show');
+   ⚠️  public/index.html (inline #1):1796  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):1801  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):1810  document.getElementById('loadingOverlay').classList.add('show');
+   ⚠️  public/index.html (inline #1):1817  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):1822  document.getElementById('modalReporte').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):1827  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):1834  document.getElementById('rf_capital_total').textContent = data.capitalTotal.toFixed(2);
+   ⚠️  public/index.html (inline #1):1835  document.getElementById('rf_capital_disponible').textContent = data.capitalDisponible.toFixed(2);
+   ⚠️  public/index.html (inline #1):1836  document.getElementById('rf_ganancia_total').textContent = data.gananciaTotal.toFixed(2);
+   ⚠️  public/index.html (inline #1):1837  document.getElementById('rf_total_reinvertido').textContent = data.totalReinvertido.toFixed(2);
+   ⚠️  public/index.html (inline #1):1838  document.getElementById('rf_ganancia_disponible').textContent = data.gananciaDisponible.toFixed(2);
+   ⚠️  public/index.html (inline #1):1839  document.getElementById('rf_total_retirado').textContent = data.totalRetirado.toFixed(2);
+   ⚠️  public/index.html (inline #1):1846  document.getElementById('modalReporte').style.display = 'none';
+   ⚠️  public/index.html (inline #1):1850  const desde = document.getElementById('reporte_fecha_desde').value;
+   ⚠️  public/index.html (inline #1):1851  const hasta = document.getElementById('reporte_fecha_hasta').value;
+   ⚠️  public/index.html (inline #1):1866  document.getElementById('reporte_fecha_desde').value = hace30.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):1867  document.getElementById('reporte_fecha_hasta').value = hoy.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):1898  document.getElementById('rep_total_pagos').textContent = reporteFiltrados.length;
+   ⚠️  public/index.html (inline #1):1899  document.getElementById('rep_total_monto').textContent = totalMonto.toFixed(2);
+   ⚠️  public/index.html (inline #1):1900  document.getElementById('rep_clientes').textContent = clientesSet.size;
+   ⚠️  public/index.html (inline #1):1901  document.getElementById('rep_total_general').textContent = totalMonto.toFixed(2);
+   ⚠️  public/index.html (inline #1):1921  const desde = document.getElementById('reporte_fecha_desde').value;
+   ⚠️  public/index.html (inline #1):1922  const hasta = document.getElementById('reporte_fecha_hasta').value;
+   ⚠️  public/index.html (inline #1):1923  document.getElementById('rep_periodo').textContent = `${desde || 'Inicio'} - ${hasta || 'Actualidad'}`;
+   ⚠️  public/index.html (inline #1):1924  document.getElementById('rep_fecha_emision').textContent = new Date().toLocaleString('es-BO');
+   ⚠️  public/index.html (inline #1):1968  doc.text(`Periodo: ${document.getElementById('rep_periodo').textContent}`, pageWidth - margenX - 5, 29, { alig
+   ⚠️  public/index.html (inline #1):1969  doc.text(`Emisión: ${document.getElementById('rep_fecha_emision').textContent}`, pageWidth - margenX - 5, 34, 
+   ⚠️  public/index.html (inline #1):2053  document.getElementById('modalDeudores').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):2058  document.getElementById('modalDeudores').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2062  const mes = document.getElementById('deudores_mes').value;
+   ⚠️  public/index.html (inline #1):2063  const anio = document.getElementById('deudores_anio').value;
+   ⚠️  public/index.html (inline #1):2068  document.getElementById('loadingOverlay').classList.add('show');
+   ⚠️  public/index.html (inline #1):2074  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2083  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2091  document.getElementById('deudoresResumen').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2109  document.getElementById('deu_total').textContent = deudores.length;
+   ⚠️  public/index.html (inline #1):2110  document.getElementById('deu_monto_total').textContent = totalMonto.toFixed(2);
+   ⚠️  public/index.html (inline #1):2111  document.getElementById('deudoresResumen').style.display = 'grid';
+   ⚠️  public/index.html (inline #1):2122  document.getElementById('modalRetiro').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):2124  document.getElementById('ret_fecha').value = hoy.toISOString().split('T')[0];
+   ⚠️  public/index.html (inline #1):2125  document.getElementById('ret_hora').value = hoy.toTimeString().slice(0,5);
+   ⚠️  public/index.html (inline #1):2126  document.getElementById('ret_persona').value = '';
+   ⚠️  public/index.html (inline #1):2127  document.getElementById('ret_monto').value = '';
+   ⚠️  public/index.html (inline #1):2128  document.getElementById('ret_obs').value = '';
+   ⚠️  public/index.html (inline #1):2132  document.getElementById('modalRetiro').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2135  document.getElementById('formRetiro').addEventListener('submit', async function(e) {
+   ⚠️  public/index.html (inline #1):2137  const persona_recibe = document.getElementById('ret_persona').value.trim();
+   ⚠️  public/index.html (inline #1):2138  const monto = document.getElementById('ret_monto').value;
+   ⚠️  public/index.html (inline #1):2139  const fecha = document.getElementById('ret_fecha').value;
+   ⚠️  public/index.html (inline #1):2140  const hora = document.getElementById('ret_hora').value;
+   ⚠️  public/index.html (inline #1):2141  const observacion = document.getElementById('ret_obs').value.trim();
+   ⚠️  public/index.html (inline #1):2159  if (document.getElementById('modalReporte').style.display === 'flex') {
+   ⚠️  public/index.html (inline #1):2172  document.getElementById('loadingOverlay').classList.add('show');
+   ⚠️  public/index.html (inline #1):2173  document.getElementById('rt_codigo').textContent = retiro.codigo_unico;
+   ⚠️  public/index.html (inline #1):2174  document.getElementById('rt_persona').textContent = retiro.persona_recibe;
+   ⚠️  public/index.html (inline #1):2176  document.getElementById('rt_monto').textContent = monto.toFixed(2);
+   ⚠️  public/index.html (inline #1):2177  document.getElementById('rt_fecha').textContent = retiro.fecha;
+   ⚠️  public/index.html (inline #1):2178  document.getElementById('rt_hora').textContent = retiro.hora;
+   ⚠️  public/index.html (inline #1):2179  document.getElementById('rt_literal').textContent = numeroALiteral(monto);
+   ⚠️  public/index.html (inline #1):2180  document.getElementById('rt_saldo_antes').textContent = saldoAntes.toFixed(2);
+   ⚠️  public/index.html (inline #1):2181  document.getElementById('rt_monto_retirado').textContent = monto.toFixed(2);
+   ⚠️  public/index.html (inline #1):2182  document.getElementById('rt_saldo_despues').textContent = saldoDespues.toFixed(2);
+   ⚠️  public/index.html (inline #1):2183  document.getElementById('rt_obs').textContent = retiro.observacion || '-';
+   ⚠️  public/index.html (inline #1):2204  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2209  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2218  document.getElementById('modalUsuarios').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):2219  document.getElementById('nuevo_email').value = '';
+   ⚠️  public/index.html (inline #1):2220  document.getElementById('nuevo_password').value = '';
+   ⚠️  public/index.html (inline #1):2221  document.getElementById('nuevo_rol').value = 'USUARIO';
+   ⚠️  public/index.html (inline #1):2222  document.getElementById('mensajeUsuario').textContent = '';
+   ⚠️  public/index.html (inline #1):2226  document.getElementById('modalUsuarios').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2229  document.getElementById('formCrearUsuario').addEventListener('submit', async function(e) {
+   ⚠️  public/index.html (inline #1):2231  const email = document.getElementById('nuevo_email').value.trim();
+   ⚠️  public/index.html (inline #1):2232  const password = document.getElementById('nuevo_password').value;
+   ⚠️  public/index.html (inline #1):2233  const role = document.getElementById('nuevo_rol').value;
+   ⚠️  public/index.html (inline #1):2257  document.getElementById('nuevo_email').value = '';
+   ⚠️  public/index.html (inline #1):2258  document.getElementById('nuevo_password').value = '';
+   ⚠️  public/index.html (inline #1):2276  document.getElementById('loadingOverlay').classList.add('show');
+   ⚠️  public/index.html (inline #1):2277  document.getElementById('p_recibo').innerText = item.num_recibo || '000000';
+   ⚠️  public/index.html (inline #1):2278  document.getElementById('p_cliente').innerText = item.cliente || '';
+   ⚠️  public/index.html (inline #1):2279  document.getElementById('p_ci').innerText = item.ci || '';
+   ⚠️  public/index.html (inline #1):2280  document.getElementById('p_direccion').innerText = item.direccion || '-';
+   ⚠️  public/index.html (inline #1):2281  document.getElementById('p_equipo').innerText = item.equipo || '-';
+   ⚠️  public/index.html (inline #1):2282  document.getElementById('p_marca').innerText = item.marcaModelo || '-';
+   ⚠️  public/index.html (inline #1):2283  document.getElementById('p_imei').innerText = item.imei || '-';
+   ⚠️  public/index.html (inline #1):2284  document.getElementById('p_mes').innerText = item.mes || '-';
+   ⚠️  public/index.html (inline #1):2285  document.getElementById('p_estado').innerText = item.estadoCuota || '-';
+   ⚠️  public/index.html (inline #1):2286  document.getElementById('p_monto').innerText = item.cuota || '0';
+   ⚠️  public/index.html (inline #1):2287  document.getElementById('p_literal').innerText = item.montoLiteral || '-';
+   ⚠️  public/index.html (inline #1):2288  document.getElementById('p_obs').innerText = item.observaciones || '-';
+   ⚠️  public/index.html (inline #1):2296  document.getElementById('p_fecha').innerText = `${dia}/${mes}/${anio}, ${horas}:${minutos}:${segundos} ${ampm}
+   ⚠️  public/index.html (inline #1):2317  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2322  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2328  document.getElementById('loadingOverlay').classList.remove('show');
+   ⚠️  public/index.html (inline #1):2364  document.getElementById('modalCatalogo').style.display = 'flex';
+   ⚠️  public/index.html (inline #1):2365  document.getElementById('formCatalogo').reset();
+   ⚠️  public/index.html (inline #1):2366  document.getElementById('cat_id').value = '';
+   ⚠️  public/index.html (inline #1):2367  document.getElementById('cat_equipo_input').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2368  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
+   ⚠️  public/index.html (inline #1):2373  document.getElementById('modalCatalogo').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2437  document.getElementById('cat_id').value = modelo.id;
+   ⚠️  public/index.html (inline #1):2438  document.getElementById('cat_nombre').value = modelo.nombre_modelo || '';
+   ⚠️  public/index.html (inline #1):2439  document.getElementById('cat_especificaciones').value = (modelo.especificaciones || '').split(', ').join('\n')
+   ⚠️  public/index.html (inline #1):2440  document.getElementById('cat_accesorios').value = (modelo.accesorios || '').split(', ').join('\n');
+   ⚠️  public/index.html (inline #1):2463  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-edit"></i> Actualizar Modelo';
+   ⚠️  public/index.html (inline #1):2464  document.getElementById('modalCatalogo').scrollTop = 0;
+   ⚠️  public/index.html (inline #1):2484  document.getElementById('formCatalogo').addEventListener('submit', async function(e) {
+   ⚠️  public/index.html (inline #1):2486  const id = document.getElementById('cat_id').value;
+   ⚠️  public/index.html (inline #1):2487  const nombre = document.getElementById('cat_nombre').value.trim();
+   ⚠️  public/index.html (inline #1):2498  const rawSpecs = document.getElementById('cat_especificaciones').value;
+   ⚠️  public/index.html (inline #1):2499  const rawAcc = document.getElementById('cat_accesorios').value;
+   ⚠️  public/index.html (inline #1):2552  document.getElementById('formCatalogo').reset();
+   ⚠️  public/index.html (inline #1):2553  document.getElementById('cat_id').value = '';
+   ⚠️  public/index.html (inline #1):2554  document.getElementById('cat_equipo_input').style.display = 'none';
+   ⚠️  public/index.html (inline #1):2555  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
+   ⚠️  public/index.html (inline #2):2641  document.getElementById('modalCatalogo').style.display = 'flex';
+   ⚠️  public/index.html (inline #2):2642  document.getElementById('formCatalogo').reset();
+   ⚠️  public/index.html (inline #2):2643  document.getElementById('cat_id').value = '';
+   ⚠️  public/index.html (inline #2):2644  document.getElementById('cat_equipo_input').style.display = 'none';
+   ⚠️  public/index.html (inline #2):2645  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
+   ⚠️  public/index.html (inline #2):2650  document.getElementById('modalCatalogo').style.display = 'none';
+   ⚠️  public/index.html (inline #2):2718  document.getElementById('cat_id').value = modelo.id;
+   ⚠️  public/index.html (inline #2):2719  document.getElementById('cat_nombre').value = modelo.nombre_modelo || '';
+   ⚠️  public/index.html (inline #2):2720  document.getElementById('cat_especificaciones').value = (modelo.especificaciones || '').split(', ').join('\n')
+   ⚠️  public/index.html (inline #2):2721  document.getElementById('cat_accesorios').value = (modelo.accesorios || '').split(', ').join('\n');
+   ⚠️  public/index.html (inline #2):2744  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-edit"></i> Actualizar Modelo';
+   ⚠️  public/index.html (inline #2):2745  document.getElementById('modalCatalogo').scrollTop = 0;
+   ⚠️  public/index.html (inline #2):2769  const id = document.getElementById('cat_id').value;
+   ⚠️  public/index.html (inline #2):2770  const nombre = document.getElementById('cat_nombre').value.trim();
+   ⚠️  public/index.html (inline #2):2781  const rawSpecs = document.getElementById('cat_especificaciones').value;
+   ⚠️  public/index.html (inline #2):2782  const rawAcc = document.getElementById('cat_accesorios').value;
+   ⚠️  public/index.html (inline #2):2835  document.getElementById('formCatalogo').reset();
+   ⚠️  public/index.html (inline #2):2836  document.getElementById('cat_id').value = '';
+   ⚠️  public/index.html (inline #2):2837  document.getElementById('cat_equipo_input').style.display = 'none';
+   ⚠️  public/index.html (inline #2):2838  document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
+   ⚠️  public/index.html (inline #2):2854  document.getElementById('nc_equipo').value = data.equipo || '';
+   ⚠️  public/index.html (inline #2):2855  document.getElementById('nc_marca').value = data.nombre_modelo || '';
+   ⚠️  public/index.html (inline #2):2856  document.getElementById('nc_especificaciones').value = data.especificaciones || '';
+   ⚠️  public/index.html (inline #2):2858  document.getElementById('nc_accesorios').value = data.accesorios || '';
+
+══════════════════════════════════════════════════════════════
+📌 8. addEventListener — UBICACIÓN
+══════════════════════════════════════════════════════════════
+   public/index.html (inline #1):1260  document.getElementById('nc_costo_bruto').addEventListener('input', calcularGanancia);
+   public/index.html (inline #1):1261  document.getElementById('nc_monto_total').addEventListener('input', calcularGanancia);
+   public/index.html (inline #1):1270  document.getElementById('formNuevoCliente').addEventListener('submit', async function(e) {
+   public/index.html (inline #1):2135  document.getElementById('formRetiro').addEventListener('submit', async function(e) {
+   public/index.html (inline #1):2229  document.getElementById('formCrearUsuario').addEventListener('submit', async function(e) {
+   public/index.html (inline #1):2353  modal.addEventListener('click', function(e) {
+   public/index.html (inline #1):2484  document.getElementById('formCatalogo').addEventListener('submit', async function(e) {
+   public/index.html (inline #2):2637  document.addEventListener('DOMContentLoaded', () => {
+   public/index.html (inline #2):2767  formCat.addEventListener('submit', async function(e) {
+
+══════════════════════════════════════════════════════════════
+📊 9. RESUMEN FINAL
+══════════════════════════════════════════════════════════════
+Archivos en el proyecto (sin node_modules): 25
+Archivos .js activos:                       3
+Scripts inline en HTML:                     2
+IDs únicos en HTML:                         158
+IDs duplicados en HTML:                     0
+Referencias JS a IDs:                       338
+❌ Referencias huérfanas (BUG):              5
+💡 IDs en HTML sin uso en JS:               13
+⚠️  getElementById sin null-check:           300
+📦 Archivos sospechosos (backups):          3
