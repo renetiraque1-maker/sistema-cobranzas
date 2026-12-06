@@ -9,3 +9,12 @@ node_modules/
 *.log
 # Ignorar backups locales
 _backup_*
+
+# Archivos de Backup y temporales
+*.bak
+*.seguridad
+*.debug
+*BACKUP_OK_*
+*PRE_REFACTOR_*
+_auditoria_reporte.txt
+z ala sevidor.txt
