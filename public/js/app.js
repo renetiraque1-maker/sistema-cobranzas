@@ -2130,34 +2130,55 @@ function generarPDFProformaGlobal() {
 
     let specsArray = [];
     if (modelo.especificaciones) {
-        // Separar solo por saltos de línea (cada fila de Excel)
-        const lineas = modelo.especificaciones.split('\n');
-        for (let linea of lineas) {
-            linea = linea.trim();
-            if (!linea) continue; // Saltar líneas vacías
-
-            let caracteristica = '';
-            let especificacion = '';
-
-            // Si tiene un Tabulador (copiado de Excel)
-            if (linea.includes('\t')) {
-                const partes = linea.split('\t');
-                caracteristica = partes[0].trim();
-                // Unir el resto por si hay más de un tabulador
-                especificacion = partes.slice(1).join(' ').trim();
+        // Normalizar el texto: quitar  y dividir por saltos de línea
+        let rawText = modelo.especificaciones.replace(/\r/g, '');
+        let lines = rawText.split('\n');
+        
+        // Si todo quedó en una sola línea (porque se borraron los saltos), intentamos separar de otra forma
+        if (lines.length === 1 && lines[0].length > 0) {
+            // Si hay tabuladores (TAB), separar por ahí
+            if (rawText.includes('\t')) {
+                let parts = rawText.split('\t');
+                for (let i = 0; i < parts.length; i += 2) {
+                    if (parts[i]) specsArray.push([parts[i].trim(), parts[i+1] ? parts[i+1].trim() : '-']);
+                }
             } 
-            // Si escribieron manualmente con dos puntos (:)
-            else if (linea.includes(':')) {
-                const idx = linea.indexOf(':');
-                caracteristica = linea.slice(0, idx).trim();
-                especificacion = linea.slice(idx + 1).trim();
-            } 
-            // Si no hay tabulador ni dos puntos (ej. texto suelto)
+            // Si no hay tabuladores, buscamos palabras seguidas de dos puntos (ej. "Batería: 5000 mAh")
             else {
-                caracteristica = linea;
-                especificacion = '-';
+                // Esta regex busca "Texto: Valor" y lo separa
+                const regex = /([A-Za-zÁÉÍÓÚÑáéíóúñ\s]+):\s*([^:]+?)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ\s]+:|$)/g;
+                let match;
+                let found = false;
+                while ((match = regex.exec(rawText)) !== null) {
+                    specsArray.push([match[1].trim(), match[2].trim()]);
+                    found = true;
+                }
+                // Si no se pudo separar, metemos todo en una fila
+                if (!found) specsArray.push(['Especificaciones', rawText]);
             }
-            specsArray.push([caracteristica, especificacion]);
+        } else {
+            // Si sí hay saltos de línea (formato normal)
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+                
+                let caracteristica = '';
+                let especificacion = '';
+                
+                if (line.includes('\t')) {
+                    const partes = line.split('\t');
+                    caracteristica = partes[0].trim();
+                    especificacion = partes.slice(1).join(' ').trim();
+                } else if (line.includes(':')) {
+                    const idx = line.indexOf(':');
+                    caracteristica = line.slice(0, idx).trim();
+                    especificacion = line.slice(idx + 1).trim();
+                } else {
+                    caracteristica = line;
+                    especificacion = '-';
+                }
+                specsArray.push([caracteristica, especificacion]);
+            }
         }
     }
 
