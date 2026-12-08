@@ -2130,7 +2130,7 @@ function generarPDFProformaGlobal() {
 
     let specsArray = [];
     if (modelo.especificaciones) {
-        // Normalizar el texto: quitar  y dividir por saltos de línea
+        // Normalizar el texto: quitar  y dividir por saltos de línea
         let rawText = modelo.especificaciones.replace(/\r/g, '');
         let lines = rawText.split('\n');
         
