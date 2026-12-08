@@ -2130,55 +2130,46 @@ function generarPDFProformaGlobal() {
 
     let specsArray = [];
     if (modelo.especificaciones) {
-        // Normalizar el texto: quitar  y dividir por saltos de línea
         let rawText = modelo.especificaciones.replace(/\r/g, '');
         let lines = rawText.split('\n');
         
-        // Si todo quedó en una sola línea (porque se borraron los saltos), intentamos separar de otra forma
-        if (lines.length === 1 && lines[0].length > 0) {
-            // Si hay tabuladores (TAB), separar por ahí
-            if (rawText.includes('\t')) {
-                let parts = rawText.split('\t');
-                for (let i = 0; i < parts.length; i += 2) {
-                    if (parts[i]) specsArray.push([parts[i].trim(), parts[i+1] ? parts[i+1].trim() : '-']);
-                }
-            } 
-            // Si no hay tabuladores, buscamos palabras seguidas de dos puntos (ej. "Batería: 5000 mAh")
-            else {
-                // Esta regex busca "Texto: Valor" y lo separa
-                const regex = /([A-Za-zÁÉÍÓÚÑáéíóúñ\s]+):\s*([^:]+?)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ\s]+:|$)/g;
-                let match;
-                let found = false;
-                while ((match = regex.exec(rawText)) !== null) {
-                    specsArray.push([match[1].trim(), match[2].trim()]);
-                    found = true;
-                }
-                // Si no se pudo separar, metemos todo en una fila
-                if (!found) specsArray.push(['Especificaciones', rawText]);
-            }
-        } else {
-            // Si sí hay saltos de línea (formato normal)
-            for (let line of lines) {
-                line = line.trim();
-                if (!line) continue;
-                
-                let caracteristica = '';
-                let especificacion = '';
-                
-                if (line.includes('\t')) {
-                    const partes = line.split('\t');
-                    caracteristica = partes[0].trim();
-                    especificacion = partes.slice(1).join(' ').trim();
-                } else if (line.includes(':')) {
-                    const idx = line.indexOf(':');
-                    caracteristica = line.slice(0, idx).trim();
-                    especificacion = line.slice(idx + 1).trim();
+        // 1. Reparar líneas rotas por el portapapeles de Excel
+        let mergedLines = [];
+        for (let line of lines) {
+            line = line.trim();
+            if (!line) continue;
+            
+            // Si la línea NO tiene tabulador y ya hay una anterior, es un pedazo roto
+            if (!line.includes('\t') && mergedLines.length > 0) {
+                // Si la línea anterior termina en "/", ponemos un espacio. Si no, unimos sin espacio.
+                if (mergedLines[mergedLines.length - 1].trim().endsWith('/')) {
+                    mergedLines[mergedLines.length - 1] += ' ' + line;
                 } else {
-                    caracteristica = line;
-                    especificacion = '-';
+                    mergedLines[mergedLines.length - 1] += line;
                 }
-                specsArray.push([caracteristica, especificacion]);
+            } else {
+                mergedLines.push(line);
             }
+        }
+
+        // 2. Procesar las líneas ya reparadas
+        for (let line of mergedLines) {
+            let caracteristica = '';
+            let especificacion = '';
+            
+            if (line.includes('\t')) {
+                const partes = line.split('\t');
+                caracteristica = partes[0].trim();
+                especificacion = partes.slice(1).join(' ').trim();
+            } else if (line.includes(':')) {
+                const idx = line.indexOf(':');
+                caracteristica = line.slice(0, idx).trim();
+                especificacion = line.slice(idx + 1).trim();
+            } else {
+                caracteristica = line;
+                especificacion = '-';
+            }
+            specsArray.push([caracteristica, especificacion]);
         }
     }
 
