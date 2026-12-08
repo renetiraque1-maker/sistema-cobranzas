@@ -2130,9 +2130,18 @@ function generarPDFProformaGlobal() {
 
     let specsArray = [];
     if (modelo.especificaciones) {
-        specsArray = modelo.especificaciones.split(/,|\n/).map(s => s.trim()).filter(Boolean).map(s => {
-            const idx = s.indexOf(':');
-            return idx !== -1 ? [s.slice(0, idx).trim(), s.slice(idx + 1).trim()] : ['CARACTERÍSTICA', s];
+        specsArray = modelo.especificaciones.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(s => {
+            // Buscar dos puntos o un tabulador
+            let idx = s.indexOf(':') !== -1 ? s.indexOf(':') : s.indexOf('\t');
+            if (idx !== -1) {
+                return [s.slice(0, idx).trim(), s.slice(idx + 1).trim()];
+            }
+            // Si no hay separador, intentamos separar por el primer espacio doble
+            let parts = s.split(/\s{2,}/);
+            if(parts.length > 1) return [parts[0].trim(), s.replace(parts[0], '').trim()];
+            
+            // Si todo falla, ponemos la característica en la primera columna
+            return [s, '-'];
         });
     }
 
@@ -2146,7 +2155,16 @@ function generarPDFProformaGlobal() {
 
     y = doc.lastAutoTable.finalY + 4;
     const accArray = [['Equipo Principal', modelo.nombre_modelo]];
-    document.querySelectorAll('.prof-acc-check:checked').forEach(chk => accArray.push(['Accesorio', chk.value]));
+    document.querySelectorAll('.prof-acc-check:checked').forEach(chk => {
+        let val = chk.value.trim();
+        // Si el accesorio trae un tabulador, lo separamos en dos columnas
+        if (val.includes('\t')) {
+            let parts = val.split('\t');
+            accArray.push([parts[0].trim(), parts.slice(1).join(' ').trim()]);
+        } else {
+            accArray.push(['Accesorio', val]);
+        }
+    });
 
     if (accArray.length > 1) {
         dibujarTituloSeccion("EQUIPO Y OTROS ACCESORIOS", y);
@@ -2198,7 +2216,7 @@ function generarPDFProformaGlobal() {
         margin: { left: margenX, right: margenX }
     });
 
-    y = doc.lastAutoTable.finalY + 10;
+    y = doc.lastAutoTable.finalY + 5; // Espacio reducido para que quepa en 1 página
 
     if (y > 230) { doc.addPage(); y = 15; }
 
