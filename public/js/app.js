@@ -2130,23 +2130,38 @@ function generarPDFProformaGlobal() {
 
     let specsArray = [];
     if (modelo.especificaciones) {
-        specsArray = modelo.especificaciones.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(s => {
-            // Buscar dos puntos o un tabulador
-            let idx = s.indexOf(':') !== -1 ? s.indexOf(':') : s.indexOf('\t');
-            if (idx !== -1) {
-                return [s.slice(0, idx).trim(), s.slice(idx + 1).trim()];
+        // Separar solo por saltos de línea (cada fila de Excel)
+        const lineas = modelo.especificaciones.split('\n');
+        for (let linea of lineas) {
+            linea = linea.trim();
+            if (!linea) continue; // Saltar líneas vacías
+
+            let caracteristica = '';
+            let especificacion = '';
+
+            // Si tiene un Tabulador (copiado de Excel)
+            if (linea.includes('\t')) {
+                const partes = linea.split('\t');
+                caracteristica = partes[0].trim();
+                // Unir el resto por si hay más de un tabulador
+                especificacion = partes.slice(1).join(' ').trim();
+            } 
+            // Si escribieron manualmente con dos puntos (:)
+            else if (linea.includes(':')) {
+                const idx = linea.indexOf(':');
+                caracteristica = linea.slice(0, idx).trim();
+                especificacion = linea.slice(idx + 1).trim();
+            } 
+            // Si no hay tabulador ni dos puntos (ej. texto suelto)
+            else {
+                caracteristica = linea;
+                especificacion = '-';
             }
-            // Si no hay separador, intentamos separar por el primer espacio doble
-            let parts = s.split(/\s{2,}/);
-            if(parts.length > 1) return [parts[0].trim(), s.replace(parts[0], '').trim()];
-            
-            // Si todo falla, ponemos la característica en la primera columna
-            return [s, '-'];
-        });
+            specsArray.push([caracteristica, especificacion]);
+        }
     }
 
-    doc.autoTable({
-        startY: y + 8.5, head: [['CARACTERÍSTICA', 'ESPECIFICACIÓN']], body: specsArray, theme: 'plain',
+    doc.autoTable({ startY: y + 8.5, head: [['CARACTERÍSTICA', 'ESPECIFICACIÓN']], body: specsArray, theme: 'plain',
         styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.2, textColor: COLOR_TEXTO, lineColor: COLOR_BORDE, lineWidth: 0.2, fillColor: [255,255,255] },
         headStyles: { fillColor: COLOR_FONDO, textColor: COLOR_TEXTO, fontStyle: 'bold', fontSize: 8, cellPadding: 1.5 },
         columnStyles: { 0: { fontStyle: 'bold', cellWidth: 52, textColor: COLOR_TEXTO }, 1: { textColor: COLOR_MUTED } },
@@ -2157,10 +2172,12 @@ function generarPDFProformaGlobal() {
     const accArray = [['Equipo Principal', modelo.nombre_modelo]];
     document.querySelectorAll('.prof-acc-check:checked').forEach(chk => {
         let val = chk.value.trim();
-        // Si el accesorio trae un tabulador, lo separamos en dos columnas
         if (val.includes('\t')) {
-            let parts = val.split('\t');
-            accArray.push([parts[0].trim(), parts.slice(1).join(' ').trim()]);
+            let partes = val.split('\t');
+            accArray.push([partes[0].trim(), partes.slice(1).join(' ').trim()]);
+        } else if (val.includes(':')) {
+            let idx = val.indexOf(':');
+            accArray.push([val.slice(0, idx).trim(), val.slice(idx + 1).trim()]);
         } else {
             accArray.push(['Accesorio', val]);
         }
