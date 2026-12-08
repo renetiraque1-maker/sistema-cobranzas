@@ -1559,88 +1559,7 @@
         }
     }
 
-    const formCat1 = document.getElementById('formCatalogo');
-if (formCat1) formCat1.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const id = document.getElementById('cat_id').value;
-        const nombre = document.getElementById('cat_nombre').value.trim();
-        const selectTipo = document.getElementById('cat_equipo_select');
-        const inputTipo = document.getElementById('cat_equipo_input');
-
-        let equipo = '';
-        if (selectTipo.value === 'NUEVO_TIPO' || selectTipo.style.display === 'none') {
-            equipo = inputTipo.value.trim();
-        } else {
-            equipo = selectTipo.value.trim();
-        }
-
-        const rawSpecs = document.getElementById('cat_especificaciones').value;
-        const rawAcc = document.getElementById('cat_accesorios').value;
-
-        if (!nombre || !rawSpecs || !equipo) {
-            alert('El Tipo de Equipo, Nombre y Especificaciones son obligatorios.');
-            return;
-        }
-
-        let specsFormateadas = [];
-        rawSpecs.split('\n').forEach(linea => {
-            if (linea.trim() === '') return;
-            const partes = linea.split('\t');
-            if (partes.length >= 2) {
-                if (partes[0].toLowerCase() !== 'caracteristica') {
-                    specsFormateadas.push(partes[0].trim() + ': ' + partes[1].trim());
-                }
-            } else {
-                specsFormateadas.push(linea.trim());
-            }
-        });
-
-        let accFormateados = [];
-        if(rawAcc) {
-            rawAcc.split('\n').forEach(linea => {
-                if (linea.trim() === '') return;
-                const partes = linea.split('\t');
-                if (partes.length >= 2) {
-                    if (partes[0].toLowerCase() !== 'tipo / equipo') {
-                        accFormateados.push(partes[0].trim() + ': ' + partes[1].trim());
-                    }
-                } else {
-                    accFormateados.push(linea.trim());
-                }
-            });
-        }
-
-        const payload = {
-            nombre_modelo: nombre,
-            equipo: equipo,
-            especificaciones: specsFormateadas.join(', '),
-            accesorios: accFormateados.join(', ')
-        };
-
-        try {
-            const url = id ? `/catalogo/editar/${id}` : '/catalogo/agregar';
-            const method = id ? 'PUT' : 'POST';
-            const res = await fetchWithAuth(url, {
-                method: method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (res.ok) {
-                alert(id ? '✅ Modelo actualizado.' : '✅ Modelo agregado exitosamente.');
-                document.getElementById('formCatalogo').reset();
-                document.getElementById('cat_id').value = '';
-                document.getElementById('cat_equipo_input').style.display = 'none';
-                document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
-                cargarListaCatalogo();
-            } else {
-                alert(data.error || 'Error al guardar.');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Error de conexión.');
-        }
-    });
+    // [LIMPIEZA] Evento duplicado eliminado
 
     // Mostrar el botón para Súper Usuario
     setTimeout(() => {
@@ -1788,6 +1707,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const formCat = document.getElementById('formCatalogo');
     if (formCat) {
         formCat.addEventListener('submit', async function(e) {
+            // 🔒 BLOQUEO ANTI-DOBLE CLIC
+            if (window.isSavingCat) return;
+            window.isSavingCat = true;
+            const btnG = document.getElementById('btnGuardarCat');
+            if (btnG) {
+                btnG.disabled = true;
+                btnG.dataset.original = btnG.innerHTML;
+                btnG.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+                setTimeout(() => { if(btnG) { btnG.disabled = false; btnG.innerHTML = btnG.dataset.original; window.isSavingCat = false; } }, 5000);
+            }
+            // FIN DEL BLOQUEO
             e.preventDefault();
             const id = document.getElementById('cat_id').value;
             const nombre = document.getElementById('cat_nombre').value.trim();
@@ -1840,8 +1770,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const payload = {
                 nombre_modelo: nombre,
                 equipo: equipo,
-                especificaciones: specsFormateadas.join(', '),
-                accesorios: accFormateados.join(', ')
+                especificaciones: specsFormateadas.join('\n'),
+                accesorios: accFormateados.join('\n')
             };
 
             try {
