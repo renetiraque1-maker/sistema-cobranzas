@@ -2061,45 +2061,45 @@ function generarPDFProformaGlobal() {
     let specsArray = [];
     if (modelo.especificaciones) {
         let rawText = modelo.especificaciones.replace(/\r/g, '');
-        let lines = rawText.split('\n');
+        let lines = rawText.split('\n').map(l => l.trim()).filter(l => l !== '');
         
-        // 1. Reparar líneas rotas por el portapapeles de Excel
-        let mergedLines = [];
+        if (lines.length === 1 && rawText.length > 50) {
+            const headers = [
+                'Marca y Modelo', 'Pantalla', 'Resolución', 'Frecuencia', 'Procesador', 
+                'Memoria RAM', 'Almacenamiento Interno', 'Conectividad Móvil y Redes', 
+                'Conectividad', 'Bluetooth', 'GPS', 'Sistema Operativo', 'Cámaras', 
+                'Frontal', 'Audio', 'Batería y Carga', 'Dimensiones y Peso', 'Cuerpo', 
+                'Protección Visual', 'Color', 'Peso', 'Garantía', 'RAM'
+            ];
+            headers.sort((a, b) => b.length - a.length);
+            
+            const regexStr = '(' + headers.join('|') + ')\\s*:?\\s*';
+            const regex = new RegExp(regexStr, 'gi');
+            
+            let formattedText = rawText.replace(regex, '\n$1: ');
+            formattedText = formattedText.replace(/\n+/g, '\n').trim();
+            lines = formattedText.split('\n');
+        }
+        
         for (let line of lines) {
             line = line.trim();
             if (!line) continue;
             
-            // Si la línea NO tiene tabulador y ya hay una anterior, es un pedazo roto
-            if (!line.includes('\t') && mergedLines.length > 0) {
-                // Si la línea anterior termina en "/", ponemos un espacio. Si no, unimos sin espacio.
-                if (mergedLines[mergedLines.length - 1].trim().endsWith('/')) {
-                    mergedLines[mergedLines.length - 1] += ' ' + line;
-                } else {
-                    mergedLines[mergedLines.length - 1] += line;
-                }
-            } else {
-                mergedLines.push(line);
-            }
-        }
-
-        // 2. Procesar las líneas ya reparadas
-        for (let line of mergedLines) {
-            let caracteristica = '';
-            let especificacion = '';
+            let idx = line.indexOf(':');
+            if (idx === -1) idx = line.indexOf('\t');
             
-            if (line.includes('\t')) {
-                const partes = line.split('\t');
-                caracteristica = partes[0].trim();
-                especificacion = partes.slice(1).join(' ').trim();
-            } else if (line.includes(':')) {
-                const idx = line.indexOf(':');
-                caracteristica = line.slice(0, idx).trim();
-                especificacion = line.slice(idx + 1).trim();
+            if (idx !== -1) {
+                let carac = line.slice(0, idx).trim();
+                let espec = line.slice(idx + 1).trim();
+                if (espec.startsWith(',')) espec = espec.slice(1).trim();
+                specsArray.push([carac, espec]);
             } else {
-                caracteristica = line;
-                especificacion = '-';
+                if (specsArray.length > 0) {
+                    specsArray[specsArray.length - 1][1] += ' ' + line;
+                } else {
+                    specsArray.push([line, '-']);
+                }
             }
-            specsArray.push([caracteristica, especificacion]);
         }
     }
 
