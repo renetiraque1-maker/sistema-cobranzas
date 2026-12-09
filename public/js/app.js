@@ -1355,11 +1355,18 @@
     let item;
     try { item = JSON.parse(itemStr); } catch(e) { return alert("Error al leer los datos del recibo."); }
     
+    // Leer totales desde el DOM (ya calculados en pantalla)
+    const cuotasPagadas = (document.getElementById('resumen_cuotas_pagadas') || {}).textContent || '-';
+    const totalPagado = (document.getElementById('resumen_total_pagado') || {}).textContent || '-';
+    const saldoPendiente = (document.getElementById('resumen_saldo_pendiente') || {}).textContent || '-';
+    const proximaCuota = (document.getElementById('resumen_proxima_cuota') || {}).textContent || '-';
+
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
     const COLOR_AZUL = [15, 76, 92];
     const COLOR_VERDE = [15, 118, 110];
+    const COLOR_VERDE_OSCURO = [12, 95, 88];
     const COLOR_ROJO = [220, 38, 38];
     const COLOR_TEXTO = [30, 41, 59];
     const COLOR_MUTED = [100, 116, 139];
@@ -1370,7 +1377,9 @@
     const anchoUtil = 182;
     let y = 10;
 
+    // ==========================================
     // 1. ENCABEZADO
+    // ==========================================
     doc.setFillColor(255, 255, 255); 
     doc.setDrawColor(...COLOR_BORDE); 
     doc.setLineWidth(0.35);
@@ -1395,11 +1404,33 @@
     doc.setFontSize(8); doc.setTextColor(...COLOR_ROJO);
     doc.text(textoCorr, xDerecha - 22.5, y + 20.3, { align: "center" });
 
-    // 2. DATOS DEL CLIENTE
+    // ==========================================
+    // 2. BLOQUE DESTACADO: TOTAL PAGADO
+    // ==========================================
     y += 30;
+    doc.setFillColor(...COLOR_VERDE);
+    doc.roundedRect(margenX, y, anchoUtil, 18, 4, 4, 'F');
+    
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
+    doc.text("TOTAL PAGADO", margenX + 8, y + 6);
+    
+    doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(255, 255, 255);
+    doc.text((item.cuota || '0') + ' Bs.', margenX + 8, y + 15.5);
+
+    // Estado de la cuota (lado derecho del bloque)
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(220, 252, 231);
+    doc.text("Estado:", xDerecha - 40, y + 6);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+    doc.text(item.estadoCuota || '-', xDerecha - 40, y + 13);
+
+    // ==========================================
+    // 3. DATOS DEL CLIENTE Y PRODUCTO
+    // ==========================================
+    y += 23;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 26, 3, 3, 'FD');
 
+    // Columna Izquierda
     doc.setFontSize(9); doc.setTextColor(...COLOR_TEXTO); doc.setFont("helvetica", "bold");
     doc.text("CLIENTE:", margenX + 4, y + 6);
     doc.text("C.I.:", margenX + 4, y + 13);
@@ -1410,6 +1441,7 @@
     doc.text(item.ci || '-', margenX + 22, y + 13);
     doc.text(item.direccion || '-', margenX + 28, y + 20);
 
+    // Columna Derecha
     doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
     doc.text("EQUIPO:", margenX + 95, y + 6);
     doc.text("MARCA / MODELO:", margenX + 95, y + 13);
@@ -1417,10 +1449,12 @@
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
     doc.text(item.equipo || '-', margenX + 125, y + 6);
-    doc.text(item.marcaModelo || '-', margenX + 140, y + 13); // Coordenada corregida
-    doc.text(item.imei || '-', margenX + 125, y + 20);        // Coordenada corregida
+    doc.text(item.marcaModelo || '-', margenX + 140, y + 13);
+    doc.text(item.imei || '-', margenX + 125, y + 20);
 
-    // 3. DETALLES DEL PAGO
+    // ==========================================
+    // 4. DETALLES DEL PAGO
+    // ==========================================
     y += 31;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 40, 3, 3, 'FD');
@@ -1428,33 +1462,98 @@
     doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
     doc.text("Mes afectado:", margenX + 5, y + 8);
     doc.text("Estado / Cuota:", margenX + 5, y + 16);
-    doc.text("Monto cancelado:", margenX + 5, y + 24);
-    doc.text("Monto literal:", margenX + 5, y + 32);
+    doc.text("Monto literal:", margenX + 5, y + 24);
+    doc.text("Observaciones:", margenX + 5, y + 32);
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_AZUL);
     doc.text(item.mes || '-', margenX + 40, y + 8);
     doc.text(item.estadoCuota || '-', margenX + 40, y + 16);
     
-    doc.setFont("helvetica", "bold"); doc.setFontSize(12);
-    doc.text((item.cuota || '0') + ' Bs.', margenX + 40, y + 24);
-    
     doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-    doc.text(item.montoLiteral || '-', margenX + 40, y + 32);
+    doc.text(item.montoLiteral || '-', margenX + 40, y + 24);
+    doc.text(item.observaciones || '-', margenX + 40, y + 32);
 
-    // 4. OBSERVACIONES Y FECHA
+    // ==========================================
+    // 5. RESUMEN DE ESTADO DE CUENTA + QR
+    // ==========================================
     y += 48;
-    doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-    doc.text("Observaciones:", margenX + 2, y);
-    doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.observaciones || '-', margenX + 30, y);
+    
+    // Título del resumen
+    doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_AZUL);
+    doc.text("RESUMEN DE ESTADO DE CUENTA", margenX, y);
 
-    y += 7;
-    doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-    doc.text("Fecha y hora:", margenX + 2, y);
-    doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
-    doc.text(new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' }), margenX + 30, y);
+    y += 4;
+    const anchoResumen = 130; // Dejar espacio para QR a la derecha
+    doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
+    doc.roundedRect(margenX, y, anchoResumen, 30, 3, 3, 'FD');
+    
+    // Grid 2x2 de estadísticas
+    const mitadResumen = anchoResumen / 2;
+    // Línea vertical
+    doc.setDrawColor(226, 232, 240);
+    doc.line(margenX + mitadResumen, y, margenX + mitadResumen, y + 30);
+    // Línea horizontal
+    doc.line(margenX, y + 15, margenX + anchoResumen, y + 15);
 
-    // 5. FIRMAS
+    // Cuadrante 1: Cuotas pagadas
+    doc.setFontSize(8); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_MUTED);
+    doc.text("CUOTAS PAGADAS", margenX + 4, y + 5);
+    doc.setFontSize(13); doc.setTextColor(...COLOR_VERDE);
+    doc.text(cuotasPagadas, margenX + 4, y + 12);
+
+    // Cuadrante 2: Total pagado
+    doc.setFontSize(8); doc.setTextColor(...COLOR_MUTED);
+    doc.text("TOTAL PAGADO", margenX + mitadResumen + 4, y + 5);
+    doc.setFontSize(13); doc.setTextColor(...COLOR_AZUL);
+    doc.text(totalPagado, margenX + mitadResumen + 4, y + 12);
+
+    // Cuadrante 3: Saldo pendiente
+    doc.setFontSize(8); doc.setTextColor(...COLOR_MUTED);
+    doc.text("SALDO PENDIENTE", margenX + 4, y + 20);
+    doc.setFontSize(13); doc.setTextColor(...COLOR_ROJO);
+    doc.text(saldoPendiente, margenX + 4, y + 27);
+
+    // Cuadrante 4: Próxima cuota
+    doc.setFontSize(8); doc.setTextColor(...COLOR_MUTED);
+    doc.text("PRÓXIMA CUOTA", margenX + mitadResumen + 4, y + 20);
+    doc.setFontSize(11); doc.setTextColor(...COLOR_TEXTO);
+    doc.text(proximaCuota, margenX + mitadResumen + 4, y + 27);
+
+    // QR a la derecha
+    const qrX = margenX + anchoResumen + 8;
+    const qrSize = 32;
+    
+    // Generar QR
+    try {
+        const qrContainer = document.createElement('div');
+        new QRCode(qrContainer, {
+            text: "RECIBO:" + (item.num_recibo || '000') + "|CI:" + (item.ci || '-') + "|MONTO:" + (item.cuota || '0') + "|FECHA:" + (item.fecha || '-'),
+            width: 200,
+            height: 200,
+            colorDark: "#0F4C5C",
+            colorLight: "#FFFFFF",
+            correctLevel: QRCode.CorrectLevel.M
+        });
+        const qrImg = qrContainer.querySelector('img');
+        if (qrImg && qrImg.src) {
+            doc.addImage(qrImg.src, 'PNG', qrX, y, qrSize, qrSize);
+            doc.setFontSize(6); doc.setTextColor(...COLOR_MUTED);
+            doc.text("Validación", qrX + qrSize/2, y + qrSize + 3, { align: "center" });
+        }
+    } catch(e) {
+        console.warn("No se pudo generar QR:", e);
+    }
+
+    // ==========================================
+    // 6. FECHA DE EMISIÓN
+    // ==========================================
+    y += 35;
+    doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
+    doc.text("Fecha y hora de emisión: " + new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' }), margenX, y);
+
+    // ==========================================
+    // 7. FIRMAS
+    // ==========================================
     y = 240;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 20, 3, 3, 'FD');
@@ -1467,7 +1566,9 @@
     doc.text("Elaborado / Entregado", margenX + 45, y + 15, { align: "center" });
     doc.text("Cliente / Aceptación", margenX + 135, y + 15, { align: "center" });
 
-    // 6. PIE DE PÁGINA
+    // ==========================================
+    // 8. PIE DE PÁGINA
+    // ==========================================
     y += 25;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 12, 3, 3, 'FD');
