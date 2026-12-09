@@ -1370,9 +1370,7 @@
     const anchoUtil = 182;
     let y = 10;
 
-    // ==========================================
-    // 1. ENCABEZADO (Diseño Imagen 2)
-    // ==========================================
+    // 1. ENCABEZADO
     doc.setFillColor(255, 255, 255); 
     doc.setDrawColor(...COLOR_BORDE); 
     doc.setLineWidth(0.35);
@@ -1397,14 +1395,11 @@
     doc.setFontSize(8); doc.setTextColor(...COLOR_ROJO);
     doc.text(textoCorr, xDerecha - 22.5, y + 20.3, { align: "center" });
 
-    // ==========================================
-    // 2. DATOS DEL CLIENTE (Caja redondeada)
-    // ==========================================
+    // 2. DATOS DEL CLIENTE
     y += 30;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 26, 3, 3, 'FD');
 
-    // Columna Izquierda
     doc.setFontSize(9); doc.setTextColor(...COLOR_TEXTO); doc.setFont("helvetica", "bold");
     doc.text("CLIENTE:", margenX + 4, y + 6);
     doc.text("C.I.:", margenX + 4, y + 13);
@@ -1415,20 +1410,17 @@
     doc.text(item.ci || '-', margenX + 22, y + 13);
     doc.text(item.direccion || '-', margenX + 28, y + 20);
 
-    // Columna Derecha (COORDENADAS CORREGIDAS PARA NO SUPERPOSICIÓN)
     doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-    doc.text("EQUIPO:", margenX + 100, y + 6);
-    doc.text("MARCA / MODELO:", margenX + 100, y + 13);
-    doc.text("IMEI / SERIE:", margenX + 100, y + 20);
+    doc.text("EQUIPO:", margenX + 95, y + 6);
+    doc.text("MARCA / MODELO:", margenX + 95, y + 13);
+    doc.text("IMEI / SERIE:", margenX + 95, y + 20);
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.equipo || '-', margenX + 120, y + 6);
-    doc.text(item.marcaModelo || '-', margenX + 133, y + 13); // Empieza en 133 para no chocar con la etiqueta
-    doc.text(item.imei || '-', margenX + 123, y + 20); // Empieza en 123 para no chocar con la etiqueta
+    doc.text(item.equipo || '-', margenX + 125, y + 6);
+    doc.text(item.marcaModelo || '-', margenX + 140, y + 13); // Coordenada corregida
+    doc.text(item.imei || '-', margenX + 125, y + 20);        // Coordenada corregida
 
-    // ==========================================
     // 3. DETALLES DEL PAGO
-    // ==========================================
     y += 31;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 40, 3, 3, 'FD');
@@ -1449,9 +1441,7 @@
     doc.setFont("helvetica", "normal"); doc.setFontSize(9);
     doc.text(item.montoLiteral || '-', margenX + 40, y + 32);
 
-    // ==========================================
     // 4. OBSERVACIONES Y FECHA
-    // ==========================================
     y += 48;
     doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
     doc.text("Observaciones:", margenX + 2, y);
@@ -1464,9 +1454,7 @@
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
     doc.text(new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' }), margenX + 30, y);
 
-    // ==========================================
-    // 5. FIRMAS (Diseño Imagen 3 - Caja Redondeada)
-    // ==========================================
+    // 5. FIRMAS
     y = 240;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 20, 3, 3, 'FD');
@@ -1479,9 +1467,7 @@
     doc.text("Elaborado / Entregado", margenX + 45, y + 15, { align: "center" });
     doc.text("Cliente / Aceptación", margenX + 135, y + 15, { align: "center" });
 
-    // ==========================================
-    // 6. PIE DE PÁGINA (Diseño Imagen 3 - Caja Redondeada)
-    // ==========================================
+    // 6. PIE DE PÁGINA
     y += 25;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoUtil, 12, 3, 3, 'FD');
@@ -1492,7 +1478,6 @@
     doc.setFont("helvetica", "bolditalic"); doc.setTextColor(...COLOR_VERDE);
     doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", margenX + (anchoUtil / 2), y + 9.5, { align: "center" });
 
-    // Guardar
     doc.save(`Recibo_${item.num_recibo || '000'}_${item.cliente.replace(/\s+/g, '_')}.pdf`);
 }
 
