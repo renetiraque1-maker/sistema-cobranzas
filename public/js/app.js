@@ -1351,7 +1351,7 @@
     // ============================================================
     // PDF DE RECIBO INDIVIDUAL
     // ============================================================
-    function generarPDF(itemStr) {
+    async function generarPDF(itemStr) {
     let item;
     try { item = JSON.parse(itemStr); } catch(e) { return alert("Error al leer los datos del recibo."); }
     
@@ -1524,25 +1524,23 @@
     const qrSize = 32;
     
     // Generar QR
-    try {
+    try { 
         const qrContainer = document.createElement('div');
         new QRCode(qrContainer, {
             text: "RECIBO:" + (item.num_recibo || '000') + "|CI:" + (item.ci || '-') + "|MONTO:" + (item.cuota || '0') + "|FECHA:" + (item.fecha || '-'),
-            width: 200,
-            height: 200,
-            colorDark: "#0F4C5C",
-            colorLight: "#FFFFFF",
+            width: 400, height: 400,
+            colorDark: "#0F4C5C", colorLight: "#FFFFFF",
             correctLevel: QRCode.CorrectLevel.M
         });
+        // Esperar 300ms para que la librería genere la imagen
+        await new Promise(r => setTimeout(r, 300));
         const qrImg = qrContainer.querySelector('img');
         if (qrImg && qrImg.src) {
             doc.addImage(qrImg.src, 'PNG', qrX, y, qrSize, qrSize);
             doc.setFontSize(6); doc.setTextColor(...COLOR_MUTED);
             doc.text("Validación", qrX + qrSize/2, y + qrSize + 3, { align: "center" });
         }
-    } catch(e) {
-        console.warn("No se pudo generar QR:", e);
-    }
+    } catch(e) { console.warn("No se pudo generar QR:", e); }
 
     // ==========================================
     // 6. FECHA DE EMISIÓN
