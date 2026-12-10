@@ -461,6 +461,61 @@ app.delete('/catalogo/eliminar/:id', authenticate, authorize(['SUPER_USUARIO']),
     res.json({ mensaje: '✅ Modelo eliminado' });
 });
 
+
+// Ruta pública para verificar recibos (QR)
+app.get('/verificar/:id', async (req, res) => {
+    try {
+        const { data, error } = await supabase.from('cobranzas').select('*').eq('id', req.params.id).single();
+        if (error || !data) {
+            return res.status(404).send('<h1 style="color:red; text-align:center; margin-top:50px;">Recibo no encontrado o inválido</h1>');
+        }
+        
+        const fechaLocal = new Date(data.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
+        
+        res.send(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Verificación de Pago</title>
+                <style>
+                    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f8f8; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+                    .card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 400px; text-align: center; border-top: 6px solid #0F766E; }
+                    .icon { font-size: 50px; margin-bottom: 10px; }
+                    h1 { color: #0F766E; font-size: 22px; margin-bottom: 5px; }
+                    .subtitle { color: #64748B; font-size: 14px; margin-bottom: 25px; }
+                    .data-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
+                    .data-row:last-child { border-bottom: none; }
+                    .label { font-weight: bold; color: #0F4C5C; }
+                    .value { color: #334155; }
+                    .footer { margin-top: 30px; font-size: 11px; color: #94A3B8; }
+                </style>
+            </head>
+            <body>
+                <div class="card">
+                    <div class="icon">✅</div>
+                    <h1>Pago Verificado</h1>
+                    <div class="subtitle">Integración Tecnológica</div>
+                    
+                    <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${data.num_recibo}</span></div>
+                    <div class="data-row"><span class="label">Cliente:</span> <span class="value">${data.cliente}</span></div>
+                    <div class="data-row"><span class="label">C.I.:</span> <span class="value">${data.ci}</span></div>
+                    <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${data.cuota} Bs.</span></div>
+                    <div class="data-row"><span class="label">Estado:</span> <span class="value">${data.estado_cuota}</span></div>
+                    <div class="data-row"><span class="label">Fecha:</span> <span class="value">${fechaLocal}</span></div>
+                    
+                    <div class="footer">Este comprobante es válido como constancia de pago.</div>
+                </div>
+            </body>
+            </html>
+        `);
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('<h1>Error al verificar el recibo</h1>');
+    }
+});
+
 app.listen(PORT, () => {
 
 
