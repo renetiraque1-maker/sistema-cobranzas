@@ -463,15 +463,36 @@ app.delete('/catalogo/eliminar/:id', authenticate, authorize(['SUPER_USUARIO']),
 
 
 // Ruta pública para verificar recibos (QR)
+
+// Ruta pública para verificar recibos (QR)
 app.get('/verificar/:id', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('cobranzas').select('*').eq('id', req.params.id).single();
+        const param = req.params.id;
+        let data = null;
+        let error = null;
+
+        // Buscar por ID numérico
+        if (!isNaN(param)) {
+            const resId = await supabase.from('cobranzas').select('*').eq('id', parseInt(param)).single();
+            data = resId.data;
+            error = resId.error;
+        }
+
+        // Si no se encontró o no es numérico, buscar por num_recibo
+        if (!data || error) {
+            const resRecibo = await supabase.from('cobranzas').select('*').eq('num_recibo', param).single();
+            data = resRecibo.data;
+            error = resRecibo.error;
+        }
+
+        // Si no hay datos, error 404
         if (error || !data) {
+            console.log("❌ Verificación fallida para:", param);
             return res.status(404).send('<h1 style="color:red; text-align:center; margin-top:50px;">Recibo no encontrado o inválido</h1>');
         }
-        
+
         const fechaLocal = new Date(data.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
-        
+
         res.send(`
             <!DOCTYPE html>
             <html>
