@@ -136,7 +136,9 @@ async function getGananciaDisponible() {
 // ---------- HELPERS DE MAPEO ----------
 const mapearProducto = (p) => ({
     id: p.id, ci: p.ci, cliente: p.cliente, direccion: p.direccion,
-    equipo: p.equipo, marcaModelo: p.marca_modelo, imei: p.imei,
+    equipo: p.equipo,
+        telefono: p.telefono, marcaModelo: p.marca_modelo, imei: p.imei,
+        telefono: p.telefono,
     totalCuotas: p.total_cuotas, fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin,
     cuotaMonto: p.cuota_monto, montoTotal: p.monto_total, activo: p.activo,
     precioCostoBruto: p.precio_costo_bruto, ganancia: p.ganancia,
@@ -188,8 +190,10 @@ app.post('/guardar-recibo', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
     if (isNaN(p.ci)) return res.status(400).json({ error: 'El CI debe ser numérico' });
     const nuevo = {
         id: Date.now(), num_recibo: p.num_recibo, ci: p.ci, cliente: p.cliente,
-        direccion: p.direccion, equipo: p.equipo, marca_modelo: p.marcaModelo,
-        imei: p.imei, cuota: parseFloat(p.cuota) || 0, mes: p.mes,
+        direccion: p.direccion, equipo: p.equipo,
+        telefono: p.telefono, marca_modelo: p.marcaModelo,
+        imei: p.imei,
+        telefono: p.telefono, cuota: parseFloat(p.cuota) || 0, mes: p.mes,
         estado_cuota: p.estadoCuota, monto_literal: p.montoLiteral,
         observaciones: p.observaciones, fecha: new Date().toISOString()
     };
@@ -225,7 +229,9 @@ app.post('/agregar-cliente', authenticate, authorize(['SUPER_USUARIO']), async (
     }
     const nuevo = {
         id: Date.now(), ci: p.ci, cliente: p.cliente, direccion: p.direccion,
-        equipo: p.equipo, marca_modelo: p.marcaModelo, imei: p.imei,
+        equipo: p.equipo,
+        telefono: p.telefono, marca_modelo: p.marcaModelo, imei: p.imei,
+        telefono: p.telefono,
         total_cuotas: parseInt(p.totalCuotas) || 0,
         fecha_inicio: p.fechaInicio || null, fecha_fin: p.fechaFin || null,
         cuota_monto: parseFloat(p.cuotaMonto) || 0, monto_total: montoTotal,

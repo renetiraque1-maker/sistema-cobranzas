@@ -289,6 +289,7 @@
             document.getElementById('nc_ci').value = '';
             document.getElementById('nc_nombre').value = '';
             document.getElementById('nc_direccion').value = '';
+        if(document.getElementById('nc_telefono')) document.getElementById('nc_telefono').value = '';
             document.getElementById('nc_equipo').value = '';
             document.getElementById('nc_marca').value = '';
             document.getElementById('nc_imei').value = '';
@@ -319,6 +320,7 @@
         document.getElementById('nc_ci').readOnly = true;
         document.getElementById('nc_nombre').value = p.cliente;
         document.getElementById('nc_direccion').value = p.direccion;
+        if(document.getElementById('nc_telefono')) document.getElementById('nc_telefono').value = p.telefono || '';
         document.getElementById('nc_equipo').value = p.equipo;
         document.getElementById('nc_marca').value = p.marcaModelo;
         document.getElementById('nc_imei').value = p.imei;
@@ -437,6 +439,7 @@
                 cliente: nombreCliente,
                 direccion: document.getElementById('nc_direccion').value.toUpperCase().trim(),
                 equipo: document.getElementById('nc_equipo').value.toUpperCase().trim(),
+        telefono: document.getElementById('nc_telefono') ? document.getElementById('nc_telefono').value.trim() : '',
                 marcaModelo: document.getElementById('nc_marca').value.toUpperCase().trim(),
                 imei: document.getElementById('nc_imei').value.trim(),
                 totalCuotas: parseInt(document.getElementById('nc_cuotas').value) || 0,
@@ -1411,12 +1414,12 @@
     try {
         const item = JSON.parse(itemStr);
 
-        // 1. Generar y descargar el PDF automáticamente (ESPERANDO a que termine)
+        // 1. Generar y descargar el PDF
         if (typeof generarPDF === 'function') {
             await generarPDF(itemStr);
         }
 
-        // 2. Armar el mensaje de WhatsApp
+        // 2. Armar el mensaje
         let textoMensaje = '*INTEGRACIÓN TECNOLÓGICA*\n';
         textoMensaje += '_Tecnología a tu alcance, paso a paso_\n\n';
         textoMensaje += 'Hola *' + (item.cliente || 'Cliente') + '*, le saludamos de Integración Tecnológica.\n\n';
@@ -1426,26 +1429,28 @@
         textoMensaje += '*Mes:* ' + (item.mes || '-') + '\n';
         textoMensaje += '*Estado:* ' + (item.estadoCuota || '-') + '\n';
         textoMensaje += '*Fecha:* ' + new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' }) + '\n\n';
-        textoMensaje += '📎 *Por favor, adjunte el archivo PDF que se acaba de descargar para completar su recibo.*\n\n';
+        textoMensaje += '📎 *Por favor, adjunte el archivo PDF que se acaba de descargar.*\n\n';
         textoMensaje += '_¡Muchas gracias por su preferencia!_';
 
         const textoCodificado = encodeURIComponent(textoMensaje);
         
-        // 3. Verificar si hay teléfono en el item
+        // 3. Formatear Teléfono
         let telefono = item.telefono || item.tel || item.celular || '';
-        telefono = String(telefono).replace(/\D/g, '');
+        telefono = String(telefono).replace(/\D/g, ''); // Quitar espacios/guiones
 
-        // 4. Abrir WhatsApp después de un pequeño retraso para asegurar la descarga
+        // 4. Abrir WhatsApp con retraso para no bloquear la descarga
         setTimeout(function() {
             let urlWA = '';
-            if (telefono && telefono.length >= 8) {
+            if (telefono && telefono.length >= 7) {
+                // Si es un número de 8 dígitos (Bolivia), agregamos el 591
                 if (telefono.length === 8) telefono = '591' + telefono;
                 urlWA = 'https://wa.me/' + telefono + '?text=' + textoCodificado;
             } else {
+                // Si no hay teléfono, abre la lista de contactos
                 urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
             }
             window.open(urlWA, '_blank');
-        }, 1000); // Aumentamos a 1 segundo (1000ms) para dar tiempo a la descarga
+        }, 2000); // 2 segundos de espera para que termine de bajar el PDF
 
     } catch (e) {
         console.error('Error en WhatsApp:', e);
