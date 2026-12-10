@@ -828,7 +828,7 @@
         window.open(`https://api.whatsapp.com/send?text=${mensaje}`, '_blank');
     }
 
-    function descargarExtractoPDF() {
+    async function descargarExtractoPDF() {
         const { cliente, ci, direccion, equipo, marca, total, pagos } = extractoDatos;
         document.getElementById('ext_pdf_cliente').textContent = cliente;
         document.getElementById('ext_pdf_ci').textContent = ci;
@@ -996,7 +996,7 @@
         window.open(`https://api.whatsapp.com/send?text=${mensaje}`, '_blank');
     }
 
-    function descargarReportePDF() {
+    async function descargarReportePDF() {
         if (reporteFiltrados.length === 0) return alert('No hay datos para generar el PDF.');
 
         const desde = document.getElementById('reporte_fecha_desde').value;
@@ -1249,7 +1249,7 @@
         }
     });
 
-    function generarPDFRetiro(retiro, saldoAntes, saldoDespues) {
+    async function generarPDFRetiro(retiro, saldoAntes, saldoDespues) {
         document.getElementById('loadingOverlay').classList.add('show');
         document.getElementById('rt_codigo').textContent = retiro.codigo_unico;
         document.getElementById('rt_persona').textContent = retiro.persona_recibe;
@@ -1351,7 +1351,7 @@
     // ============================================================
     // PDF DE RECIBO INDIVIDUAL
     // ============================================================
-    function generarPDF(itemStr) {
+    async function generarPDF(itemStr) {
         try {
             const item = JSON.parse(itemStr);
             document.getElementById('loadingOverlay').classList.add('show');
@@ -1407,13 +1407,13 @@
         }
     }
 
-    function enviarWhatsApp(itemStr) {
+    async function enviarWhatsApp(itemStr) {
     try {
         const item = JSON.parse(itemStr);
 
-        // 1. Generar y descargar el PDF automáticamente
+        // 1. Generar y descargar el PDF automáticamente (ESPERANDO a que termine)
         if (typeof generarPDF === 'function') {
-            generarPDF(itemStr);
+            await generarPDF(itemStr);
         }
 
         // 2. Armar el mensaje de WhatsApp
@@ -1435,7 +1435,7 @@
         let telefono = item.telefono || item.tel || item.celular || '';
         telefono = String(telefono).replace(/\D/g, '');
 
-        // 4. Abrir WhatsApp
+        // 4. Abrir WhatsApp después de un pequeño retraso para asegurar la descarga
         setTimeout(function() {
             let urlWA = '';
             if (telefono && telefono.length >= 8) {
@@ -1445,19 +1445,13 @@
                 urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
             }
             window.open(urlWA, '_blank');
-        }, 500);
+        }, 1000); // Aumentamos a 1 segundo (1000ms) para dar tiempo a la descarga
+
     } catch (e) {
         console.error('Error en WhatsApp:', e);
         alert('Error al procesar el mensaje de WhatsApp.');
     }
 }
-
-    // Cerrar modales al hacer clic fuera
-    document.querySelectorAll('.modal').forEach(modal => {
-        modal.addEventListener('click', function(e) {
-            if (e.target === this) this.style.display = 'none';
-        });
-    });
 
     // ============================================================
     // LÓGICA DE CATÁLOGO
