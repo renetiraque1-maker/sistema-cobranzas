@@ -1969,8 +1969,8 @@ async function generarPDF(itemStr) {
         if (qrImg && qrImg.src) { doc.addImage(qrImg.src, 'PNG', qrX, y, qrSize, qrSize); doc.setFontSize(5); doc.setTextColor(...COLOR_MUTED); doc.text('Validación', qrX + qrSize/2, y + qrSize + 3, { align: 'center' }); }
     } catch(e) { console.warn('Error QR:', e); }
 
-    // 6. FECHA Y FIRMAS (Termina en y=185)
-    y += altoResumen + 5;
+    // 6. FECHA Y FIRMAS
+    y += Math.max(altoResumen, qrSize + 4) + 5;
     doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.setTextColor(...COLOR_MUTED);
     doc.text('Fecha y hora: ' + new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' }), margenX, y);
     y += 5;
@@ -1981,7 +1981,7 @@ async function generarPDF(itemStr) {
     doc.text('Elaborado / Entregado', margenX + 32.5, y + 13, { align: 'center' }); doc.text('Cliente / Aceptación', margenX + 92.5, y + 13, { align: 'center' });
 
     // 7. PIE DE PÁGINA
-    y += 22;
+    y += 24;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE); doc.roundedRect(margenX, y, anchoUtil, 12, 3, 3, 'FD');
     doc.setFontSize(6); doc.setFont('helvetica', 'bold'); doc.setTextColor(...COLOR_TEXTO);
     doc.text('Tel.: 70862112 Lic. Mauricio Ribera  |  Tel.: 71414917 Lic. Rene Moreira', margenX + (anchoUtil / 2), y + 5, { align: 'center' });
