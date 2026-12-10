@@ -1921,11 +1921,11 @@ async function generarPDF(itemStr) {
     doc.setFontSize(8); doc.setTextColor(...COLOR_TEXTO); doc.setFont('helvetica', 'bold');
     doc.text('CLIENTE:', margenX + 4, y + 6); doc.text('C.I.:', margenX + 4, y + 13); doc.text('DIRECCIÓN:', margenX + 4, y + 20);
     doc.setFont('helvetica', 'normal'); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.cliente || '-', margenX + 18, y + 6); doc.text(item.ci || '-', margenX + 18, y + 13); doc.text(item.direccion || '-', margenX + 22, y + 20);
+    doc.text(item.cliente || '-', margenX + 18, y + 6); doc.text(item.ci || '-', margenX + 18, y + 13); doc.text(item.direccion || '-', margenX + 22, y + 20, { maxWidth: 45 });
     doc.setFont('helvetica', 'bold'); doc.setTextColor(...COLOR_TEXTO);
-    doc.text('EQUIPO:', margenX + 65, y + 6); doc.text('MARCA / MODELO:', margenX + 65, y + 13); doc.text('IMEI / SERIE:', margenX + 65, y + 20);
+    doc.text('EQUIPO:', margenX + 72, y + 6); doc.text('MARCA / MODELO:', margenX + 72, y + 13); doc.text('IMEI / SERIE:', margenX + 72, y + 20);
     doc.setFont('helvetica', 'normal'); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.equipo || '-', margenX + 88, y + 6); doc.text(item.marcaModelo || '-', margenX + 100, y + 13); doc.text(item.imei || '-', margenX + 88, y + 20);
+    doc.text(item.equipo || '-', margenX + 95, y + 6); doc.text(item.marcaModelo || '-', margenX + 105, y + 13); doc.text(item.imei || '-', margenX + 95, y + 20);
     y += 31;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE); doc.roundedRect(margenX, y, anchoUtil, 40, 3, 3, 'FD');
     doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...COLOR_TEXTO);
@@ -1937,7 +1937,7 @@ async function generarPDF(itemStr) {
     doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(...COLOR_AZUL);
     doc.text('RESUMEN DE ESTADO DE CUENTA', margenX, y);
     y += 4;
-    const anchoResumen = 88; doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
+    const anchoResumen = 78; doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
     doc.roundedRect(margenX, y, anchoResumen, 30, 3, 3, 'FD');
     const mitadResumen = anchoResumen / 2; doc.setDrawColor(226, 232, 240);
     doc.line(margenX + mitadResumen, y, margenX + mitadResumen, y + 30); doc.line(margenX, y + 15, margenX + anchoResumen, y + 15);
@@ -1947,7 +1947,7 @@ async function generarPDF(itemStr) {
     doc.setTextColor(...COLOR_AZUL); doc.text((document.getElementById('resumen_total_pagado') || {}).textContent || '-', margenX + mitadResumen + 4, y + 12);
     doc.setTextColor(...COLOR_ROJO); doc.text((document.getElementById('resumen_saldo_pendiente') || {}).textContent || '-', margenX + 4, y + 27);
     doc.setTextColor(...COLOR_TEXTO); doc.text((document.getElementById('resumen_proxima_cuota') || {}).textContent || '-', margenX + mitadResumen + 4, y + 27);
-    const qrX = margenX + anchoResumen + 5; const qrSize = 30;
+    const qrX = margenX + anchoResumen + 8; const qrSize = 28;
     try {
         const qrContainer = document.createElement('div');
         new QRCode(qrContainer, { text: 'https://sistema-cobranzas-gy7v.onrender.com/verificar/' + String(item.num_recibo || item.id).replace(/202\d-\d{2}-\d{2}T.*$/, '').trim(), width: 400, height: 400, colorDark: '#0F4C5C', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.M });
