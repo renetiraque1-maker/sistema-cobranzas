@@ -1527,7 +1527,7 @@
     try { 
         const qrContainer = document.createElement('div');
         new QRCode(qrContainer, {
-            text: "https://sistema-cobranzas-gy7v.onrender.com/verificar/" + (item.num_recibo ? String(item.num_recibo).trim() : item.id),
+            text: "https://sistema-cobranzas-gy7v.onrender.com/verificar/" + String(item.num_recibo || item.id).replace(/202\d-\d{2}-\d{2}T.*$/, '').trim(),
             width: 400, height: 400,
             colorDark: "#0F4C5C", colorLight: "#FFFFFF",
             correctLevel: QRCode.CorrectLevel.M

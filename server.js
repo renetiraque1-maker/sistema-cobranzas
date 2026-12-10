@@ -467,7 +467,9 @@ app.delete('/catalogo/eliminar/:id', authenticate, authorize(['SUPER_USUARIO']),
 // Ruta pública para verificar recibos (QR)
 app.get('/verificar/:id', async (req, res) => {
     try {
-        const param = req.params.id;
+        let param = req.params.id;
+        // Si el parámetro trae una fecha pegada (ej. 0001512026-12-10T...), la limpiamos
+        param = param.replace(/202\d-\d{2}-\d{2}T.*$/, '').trim();
         let data = null;
         let error = null;
 
