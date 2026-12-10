@@ -1188,18 +1188,34 @@
             head: [['#', 'Recibo', 'Cliente', 'CI', 'Fecha', 'Mes', 'Estado', 'Monto (Bs.)']],
             body: tableBody,
             theme: 'grid',
-            styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.5, textColor: COLOR_TEXTO, lineColor: COLOR_BORDE, lineWidth: 0.2 },
-            headStyles: { fillColor: COLOR_AZUL, textColor: [255,255,255], fontStyle: 'bold', fontSize: 8.5 },
-            alternateRowStyles: { fillColor: [248, 250, 252] },
+            styles: { 
+                font: 'helvetica', 
+                fontSize: 7.5, 
+                cellPadding: 1.5, 
+                textColor: COLOR_TEXTO, 
+                lineColor: COLOR_BORDE, 
+                lineWidth: 0.2,
+                valign: 'middle'
+            },
+            headStyles: { 
+                fillColor: COLOR_AZUL, 
+                textColor: [255,255,255], 
+                fontStyle: 'bold', 
+                fontSize: 8,
+                halign: 'center'
+            },
+            alternateRowStyles: { 
+                fillColor: [248, 250, 252] 
+            },
             columnStyles: {
-                0: { cellWidth: 10, halign: 'center' },
-                1: { cellWidth: 22, halign: 'center' },
-                2: { cellWidth: 45 },
-                3: { cellWidth: 20, halign: 'center' },
-                4: { cellWidth: 30 },
-                5: { cellWidth: 20 },
-                6: { cellWidth: 25 },
-                7: { cellWidth: 25, halign: 'right', fontStyle: 'bold' }
+                0: { cellWidth: 10, halign: 'center' }, // #
+                1: { cellWidth: 20, halign: 'center' }, // Recibo
+                2: { cellWidth: 45 },                   // Cliente (Más ancho)
+                3: { cellWidth: 18, halign: 'center' }, // CI
+                4: { cellWidth: 26, halign: 'center' }, // Fecha
+                5: { cellWidth: 18, halign: 'center' }, // Mes
+                6: { cellWidth: 25, halign: 'center' }, // Estado (Más ancho)
+                7: { cellWidth: 20, halign: 'right', fontStyle: 'bold' } // Monto
             },
             margin: { left: margenX, right: margenX }
         });
