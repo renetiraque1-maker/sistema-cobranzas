@@ -690,9 +690,18 @@
         }
         if (waBtn) {
             if (telLimpio && telLimpio.length >= 7) {
-                const msgWA = encodeURIComponent(
-                    `Hola ${datosClienteActual.cliente || ''}, le saludamos de Integración Tecnológica. Estado de su equipo ${datosClienteActual.equipo || ''}: Cuotas pagadas ${pagosRealizados}/${totalCuotas}, Saldo pendiente: ${saldoPendiente.toFixed(2)} Bs., Próxima cuota: ${proximaCuotaTexto}.`
-                );
+                const montoCuotaNum = parseFloat(datosClienteActual.cuotaMonto) || 0;
+                const montoCuotaTxt = montoCuotaNum > 0 ? ` por *${montoCuotaNum.toFixed(2)} Bs.*` : '';
+                const fechaHoyTxt = new Date().toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' });
+                const lineasRecordatorio = [
+                    `*Integración Tecnológica* — Recordatorio de Pago`,
+                    `Hola *${datosClienteActual.cliente || 'Cliente'}*, le saludamos cordialmente.`,
+                    `Le recordamos que a partir de la fecha (${fechaHoyTxt}) ya puede pasar a cancelar su *${proximaCuotaTexto}*${montoCuotaTxt} correspondiente a su equipo *${datosClienteActual.equipo || ''}*.`,
+                    `• *Cuotas pagadas:* ${pagosRealizados}/${totalCuotas}`,
+                    `• *Saldo pendiente:* ${saldoPendiente.toFixed(2)} Bs.`,
+                    `_Agradecemos su puntualidad y preferencia._`
+                ];
+                const msgWA = encodeURIComponent(lineasRecordatorio.join('\n'));
                 waBtn.href = `https://wa.me/${telLimpio}?text=${msgWA}`;
                 waBtn.style.display = 'inline-flex';
             } else {
