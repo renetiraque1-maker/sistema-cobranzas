@@ -2024,8 +2024,7 @@ async function generarPDF(itemStr) {
 // ==========================================
 async function enviarWhatsApp(itemStr) {
     try {
-        const item = JSON.parse(itemStr);
-        if (typeof generarPDF === 'function') { await generarPDF(itemStr); }
+        const item = typeof itemStr === 'string' ? JSON.parse(itemStr) : itemStr;
 
         const telActual = (typeof datosClienteActual !== 'undefined' && datosClienteActual)
             ? (datosClienteActual.telefono || datosClienteActual.tel || datosClienteActual.celular || '')
@@ -2034,41 +2033,38 @@ async function enviarWhatsApp(itemStr) {
         telefono = String(telefono).replace(/\D/g, '');
         if (telefono && telefono.length === 8) telefono = '591' + telefono;
 
-        let saldoTexto = '';
+        const numReciboLimpio = String(item.num_recibo || item.id || '000000')
+            .replace(/202\d-\d{2}-\d{2}T.*$/, '')
+            .trim();
+        const urlVerificar = 'https://sistema-cobranzas-gy7v.onrender.com/verificar/' + encodeURIComponent(numReciboLimpio);
+
+        let saldoParte = '';
         if (typeof historialCompleto !== 'undefined' && Array.isArray(historialCompleto) && typeof datosClienteActual !== 'undefined' && datosClienteActual && datosClienteActual.montoTotal) {
             const totalPagadoCalc = historialCompleto.reduce((sum, h) => sum + (parseFloat(h.cuota) || 0), 0);
             const saldoCalc = (parseFloat(datosClienteActual.montoTotal) || 0) - totalPagadoCalc;
-            saldoTexto = '*Saldo Pendiente:* ' + saldoCalc.toFixed(2) + ' Bs.\n';
+            saldoParte = ' | Saldo: *' + saldoCalc.toFixed(2) + ' Bs.*';
         }
 
-        let textoMensaje = '*INTEGRACIÓN TECNOLÓGICA*\n';
-        textoMensaje += '_Tecnología a tu alcance, paso a paso_\n\n';
-        textoMensaje += 'Hola *' + (item.cliente || 'Cliente') + '*, le saludamos de Integración Tecnológica.\n\n';
-        textoMensaje += 'Le enviamos el comprobante de su pago:\n';
-        textoMensaje += '*Recibo N°:* ' + (item.num_recibo || '000000') + '\n';
-        if (item.equipo) {
-            textoMensaje += '*Equipo:* ' + item.equipo + '\n';
-        }
-        textoMensaje += '*Monto Pagado:* ' + (item.cuota || 0) + ' Bs.\n';
-        if (saldoTexto) {
-            textoMensaje += saldoTexto;
-        }
-        textoMensaje += '*Mes:* ' + (item.mes || '-') + '\n';
-        textoMensaje += '*Estado:* ' + (item.estadoCuota || '-') + '\n';
-        textoMensaje += '*Fecha:* ' + new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' }) + '\n\n';
-        textoMensaje += '📎 *Por favor, adjunte el archivo PDF descargado.*\n\n';
-        textoMensaje += '_¡Muchas gracias por su preferencia!_';
+        const estadoMes = [item.estadoCuota, item.mes].filter(Boolean).join(' - ');
+        const fechaTexto = item.fecha
+            ? new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' })
+            : '-';
 
-        const textoCodificado = encodeURIComponent(textoMensaje);
-        setTimeout(function() {
-            let urlWA = '';
-            if (telefono && telefono.length >= 7) {
-                urlWA = 'https://wa.me/' + telefono + '?text=' + textoCodificado;
-            } else {
-                urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
-            }
-            window.open(urlWA, '_blank', 'noopener,noreferrer');
-        }, 400);
+        const lineas = [
+            '*Integración Tecnológica* — Recibo *N° ' + numReciboLimpio + '*',
+            'Cliente: ' + (item.cliente || 'Cliente'),
+            (item.equipo ? 'Equipo: ' + item.equipo + (estadoMes ? ' (' + estadoMes + ')' : '') : (estadoMes ? 'Detalle: ' + estadoMes : '')),
+            'Pagado: *' + (item.cuota || 0) + ' Bs.*' + saldoParte,
+            'Fecha: ' + fechaTexto,
+            'Comprobante: ' + urlVerificar
+        ].filter(Boolean);
+
+        const textoCodificado = encodeURIComponent(lineas.join('\n'));
+        const urlWA = (telefono && telefono.length >= 7)
+            ? 'https://wa.me/' + telefono + '?text=' + textoCodificado
+            : 'https://api.whatsapp.com/send?text=' + textoCodificado;
+
+        window.open(urlWA, '_blank', 'noopener,noreferrer');
     } catch (e) {
         console.error('Error en WhatsApp:', e);
         alert('Error al procesar el mensaje de WhatsApp.');
