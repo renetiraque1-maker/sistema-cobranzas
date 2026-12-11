@@ -391,7 +391,7 @@ app.post('/admin/create-user', authenticate, authorize(['SUPER_USUARIO']), async
 // ---------- ACTUALIZAR CLIENTE ----------
 app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
     const id = parseInt(req.params.id);
-    const { precioCostoBruto, origenCapital, montoTotal } = req.body;
+    const { precioCostoBruto, origenCapital, montoTotal, telefono } = req.body;
     if (precioCostoBruto !== undefined && (isNaN(precioCostoBruto) || parseFloat(precioCostoBruto) < 0))
         return res.status(400).json({ error: 'Costo inválido' });
     if (origenCapital && !['Capital Abonado','Reinversion'].includes(origenCapital))
@@ -418,9 +418,11 @@ app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), a
             if (d < delta) return res.status(400).json({ error: `Ganancia insuficiente (disp: ${d.toFixed(2)})` });
         }
     }
+    const nTel = telefono !== undefined ? String(telefono).trim() : (actual.telefono || '');
     const upd = {
         precio_costo_bruto: nC, monto_total: nM, origen_capital: nO,
-        ganancia: nG, capital_utilizado: nC
+        ganancia: nG, capital_utilizado: nC,
+        telefono: nTel
     };
     const { data, error } = await supabase.from('productos').update(upd).eq('id', id).select();
     if (error) return res.status(500).json({ error: error.message });

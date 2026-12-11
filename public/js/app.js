@@ -372,10 +372,15 @@
                 return;
             }
 
+            const telefonoEditado = document.getElementById('nc_telefono')
+                ? document.getElementById('nc_telefono').value.trim()
+                : (datosClienteActual.telefono || '');
+
             const payload = {
                 precioCostoBruto: costoBruto,
                 montoTotal: montoTotal,
-                origenCapital: origen
+                origenCapital: origen,
+                telefono: telefonoEditado
             };
 
             try {
@@ -673,6 +678,29 @@
         estadoBadge.className = `badge ${estadoClase}`;
         const porcentaje = totalCuotas > 0 ? (pagosRealizados / totalCuotas) * 100 : 0;
         document.getElementById('resumen_barra_progreso').style.width = `${Math.min(porcentaje, 100)}%`;
+
+        const telSpan = document.getElementById('resumen_telefono');
+        const waBtn = document.getElementById('btnWhatsAppCliente');
+        const telRaw = datosClienteActual.telefono || datosClienteActual.tel || datosClienteActual.celular || '';
+        let telLimpio = String(telRaw).replace(/\D/g, '');
+        if (telLimpio.length === 8) telLimpio = '591' + telLimpio;
+
+        if (telSpan) {
+            telSpan.textContent = telRaw ? `📞 ${telRaw}` : '📞 Sin número';
+        }
+        if (waBtn) {
+            if (telLimpio && telLimpio.length >= 7) {
+                const msgWA = encodeURIComponent(
+                    `Hola ${datosClienteActual.cliente || ''}, le saludamos de Integración Tecnológica. Estado de su equipo ${datosClienteActual.equipo || ''}: Cuotas pagadas ${pagosRealizados}/${totalCuotas}, Saldo pendiente: ${saldoPendiente.toFixed(2)} Bs., Próxima cuota: ${proximaCuotaTexto}.`
+                );
+                waBtn.href = `https://wa.me/${telLimpio}?text=${msgWA}`;
+                waBtn.style.display = 'inline-flex';
+            } else {
+                waBtn.href = '#';
+                waBtn.style.display = 'none';
+            }
+        }
+
         panel.style.display = 'block';
     }
 
@@ -1998,30 +2026,49 @@ async function enviarWhatsApp(itemStr) {
     try {
         const item = JSON.parse(itemStr);
         if (typeof generarPDF === 'function') { await generarPDF(itemStr); }
+
+        const telActual = (typeof datosClienteActual !== 'undefined' && datosClienteActual)
+            ? (datosClienteActual.telefono || datosClienteActual.tel || datosClienteActual.celular || '')
+            : '';
+        let telefono = telActual || item.telefono || item.tel || item.celular || '';
+        telefono = String(telefono).replace(/\D/g, '');
+        if (telefono && telefono.length === 8) telefono = '591' + telefono;
+
+        let saldoTexto = '';
+        if (typeof historialCompleto !== 'undefined' && Array.isArray(historialCompleto) && typeof datosClienteActual !== 'undefined' && datosClienteActual && datosClienteActual.montoTotal) {
+            const totalPagadoCalc = historialCompleto.reduce((sum, h) => sum + (parseFloat(h.cuota) || 0), 0);
+            const saldoCalc = (parseFloat(datosClienteActual.montoTotal) || 0) - totalPagadoCalc;
+            saldoTexto = '*Saldo Pendiente:* ' + saldoCalc.toFixed(2) + ' Bs.\n';
+        }
+
         let textoMensaje = '*INTEGRACIÓN TECNOLÓGICA*\n';
         textoMensaje += '_Tecnología a tu alcance, paso a paso_\n\n';
         textoMensaje += 'Hola *' + (item.cliente || 'Cliente') + '*, le saludamos de Integración Tecnológica.\n\n';
         textoMensaje += 'Le enviamos el comprobante de su pago:\n';
         textoMensaje += '*Recibo N°:* ' + (item.num_recibo || '000000') + '\n';
+        if (item.equipo) {
+            textoMensaje += '*Equipo:* ' + item.equipo + '\n';
+        }
         textoMensaje += '*Monto Pagado:* ' + (item.cuota || 0) + ' Bs.\n';
+        if (saldoTexto) {
+            textoMensaje += saldoTexto;
+        }
         textoMensaje += '*Mes:* ' + (item.mes || '-') + '\n';
         textoMensaje += '*Estado:* ' + (item.estadoCuota || '-') + '\n';
         textoMensaje += '*Fecha:* ' + new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' }) + '\n\n';
-        textoMensaje += '📎 *Por favor, adjunte el archivo PDF.*\n\n';
+        textoMensaje += '📎 *Por favor, adjunte el archivo PDF descargado.*\n\n';
         textoMensaje += '_¡Muchas gracias por su preferencia!_';
+
         const textoCodificado = encodeURIComponent(textoMensaje);
-        let telefono = item.telefono || item.tel || item.celular || '';
-        telefono = String(telefono).replace(/\D/g, '');
         setTimeout(function() {
             let urlWA = '';
             if (telefono && telefono.length >= 7) {
-                if (telefono.length === 8) telefono = '591' + telefono;
                 urlWA = 'https://wa.me/' + telefono + '?text=' + textoCodificado;
             } else {
                 urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
             }
-            window.open(urlWA, '_blank');
-        }, 2000);
+            window.open(urlWA, '_blank', 'noopener,noreferrer');
+        }, 400);
     } catch (e) {
         console.error('Error en WhatsApp:', e);
         alert('Error al procesar el mensaje de WhatsApp.');
