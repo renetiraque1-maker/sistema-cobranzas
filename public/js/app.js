@@ -692,14 +692,13 @@
             if (telLimpio && telLimpio.length >= 7) {
                 const montoCuotaNum = parseFloat(datosClienteActual.cuotaMonto) || 0;
                 const montoCuotaTxt = montoCuotaNum > 0 ? ` por *${montoCuotaNum.toFixed(2)} Bs.*` : '';
-                const fechaHoyTxt = new Date().toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' });
                 const lineasRecordatorio = [
-                    `*Integración Tecnológica* — Recordatorio de Pago`,
-                    `Hola *${datosClienteActual.cliente || 'Cliente'}*, le saludamos cordialmente.`,
-                    `Le recordamos que a partir de la fecha (${fechaHoyTxt}) ya puede pasar a cancelar su *${proximaCuotaTexto}*${montoCuotaTxt} correspondiente a su equipo *${datosClienteActual.equipo || ''}*.`,
-                    `• *Cuotas pagadas:* ${pagosRealizados}/${totalCuotas}`,
+                    `*Integración Tecnológica* — Recordatorio Amistoso`,
+                    `Hola *${datosClienteActual.cliente || 'Cliente'}*, ¡esperamos que estés muy bien!`,
+                    `Te recordamos con aprecio que, según lo acordado en el contrato, las cuotas se hacen efectivas entre los *días 7 a 10 de cada mes*. A partir de esta fecha ya puedes programar o pasar a cancelar tu *${proximaCuotaTexto}*${montoCuotaTxt} de tu equipo *${datosClienteActual.equipo || ''}*.`,
+                    `• *Avance:* ${pagosRealizados}/${totalCuotas} cuotas pagadas`,
                     `• *Saldo pendiente:* ${saldoPendiente.toFixed(2)} Bs.`,
-                    `_Agradecemos su puntualidad y preferencia._`
+                    `¡Vas muy bien con tu equipo! Gracias por caminar junto a nosotros y por tu confianza.`
                 ];
                 const msgWA = encodeURIComponent(lineasRecordatorio.join('\n'));
                 waBtn.href = `https://wa.me/${telLimpio}?text=${msgWA}`;
