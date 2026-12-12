@@ -1908,8 +1908,7 @@ function calcularProforma() {
     document.getElementById('calc_cuota').innerText = `${cuotaMensual} Bs.`;
 }
 
-// GENERAR PDF PROFORMA GLOBAL
-// [ELIMINADO POR LIMPIEZA] 
+f 
 
 
 
