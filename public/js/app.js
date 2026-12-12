@@ -1909,7 +1909,132 @@ function calcularProforma() {
 }
 
 // GENERAR PDF PROFORMA GLOBAL
-// [ELIMINADO POR LIMPIEZA] 
+function generarPDFProformaGlobal() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+    const COLOR_AZUL = [15, 76, 92];
+    const COLOR_VERDE = [15, 118, 110];
+    const COLOR_TEXTO = [30, 41, 59];
+    const COLOR_MUTED = [100, 116, 139];
+    const COLOR_BORDE = [203, 213, 225];
+
+    const correlativo = document.getElementById('prof_correlativo').innerText;
+    const catSelect = document.getElementById('prof_categoria');
+    const modSelect = document.getElementById('prof_modelo');
+    const categoria = catSelect.options[catSelect.selectedIndex]?.text || 'N/A';
+    const modelo = modSelect.options[modSelect.selectedIndex]?.text || 'N/A';
+    
+    const cliente = document.getElementById('prof_cliente').value || 'N/A';
+    const ci = document.getElementById('prof_ci').value || 'N/A';
+    const tel = document.getElementById('prof_tel').value || 'N/A';
+    const direccion = document.getElementById('prof_direccion').value || 'N/A';
+    const ciudad = document.getElementById('prof_ciudad').value || 'Santa Cruz';
+    
+    const precioBase = parseFloat(document.getElementById('prof_precio_base').value) || 0;
+    const porcentaje = parseFloat(document.getElementById('prof_porcentaje').value) || 0;
+    const cuotaInicial = parseFloat(document.getElementById('prof_cuota_inicial').value) || 0;
+    const numCuotas = parseInt(document.getElementById('prof_num_cuotas').value) || 1;
+    
+    const recargo = parseFloat(document.getElementById('calc_recargo').innerText.replace(' Bs.', '')) || 0;
+    const totalCredito = parseFloat(document.getElementById('calc_total_credito').innerText.replace(' Bs.', '')) || 0;
+    const saldo = parseFloat(document.getElementById('calc_saldo').innerText.replace(' Bs.', '')) || 0;
+    const cuotaMensual = parseFloat(document.getElementById('calc_cuota').innerText.replace(' Bs.', '')) || 0;
+
+    let accesorios = [];
+    document.querySelectorAll('#prof_accesorios_list input[type="checkbox"]:checked').forEach(cb => {
+        accesorios.push(cb.value);
+    });
+    const accesoriosTexto = accesorios.length > 0 ? accesorios.join(', ') : 'Ninguno';
+
+    const margenX = 15;
+    const anchoUtil = 180;
+    let y = 15;
+
+    doc.setFontSize(16);
+    doc.setTextColor(...COLOR_AZUL);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PROFORMA', 105, y + 8, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Correlativo: ${correlativo}`, 105, y + 15, { align: 'center' });
+
+    y += 25;
+
+    doc.setDrawColor(...COLOR_BORDE);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margenX, y, anchoUtil, 30, 3, 3, 'FD');
+    doc.setFontSize(11);
+    doc.setTextColor(...COLOR_AZUL);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DATOS DEL CLIENTE', margenX + 5, y + 7);
+    doc.setFontSize(9);
+    doc.setTextColor(...COLOR_TEXTO);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Nombre: ${cliente}`, margenX + 5, y + 14);
+    doc.text(`C.I.: ${ci}`, margenX + 5, y + 20);
+    doc.text(`Teléfono: ${tel}`, margenX + 100, y + 14);
+    doc.text(`Ciudad: ${ciudad}`, margenX + 100, y + 20);
+    doc.text(`Dirección: ${direccion}`, margenX + 5, y + 26);
+
+    y += 35;
+
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margenX, y, anchoUtil, 25, 3, 3, 'FD');
+    doc.setFontSize(11);
+    doc.setTextColor(...COLOR_AZUL);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DETALLE DEL EQUIPO', margenX + 5, y + 7);
+    doc.setFontSize(9);
+    doc.setTextColor(...COLOR_TEXTO);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Categoría: ${categoria}`, margenX + 5, y + 14);
+    doc.text(`Modelo: ${modelo}`, margenX + 5, y + 20);
+    doc.text(`Accesorios: ${accesoriosTexto}`, margenX + 80, y + 14);
+
+    y += 30;
+
+    doc.setFillColor(...COLOR_VERDE);
+    doc.roundedRect(margenX, y, anchoUtil, 8, 2, 2, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RESUMEN DE PAGOS', margenX + 5, y + 5.5);
+
+    y += 12;
+    doc.setTextColor(...COLOR_TEXTO);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+
+    const drawRow = (label, value, yPos) => {
+        doc.text(label, margenX + 5, yPos);
+        doc.text(value, margenX + anchoUtil - 5, yPos, { align: 'right' });
+    };
+
+    drawRow('Precio Base:', `Bs. ${precioBase.toFixed(2)}`, y);
+    y += 6;
+    drawRow(`Recargo (${porcentaje}%):`, `Bs. ${recargo.toFixed(2)}`, y);
+    y += 6;
+    drawRow('Total a Crédito:', `Bs. ${totalCredito.toFixed(2)}`, y);
+    y += 6;
+    drawRow('Cuota Inicial:', `Bs. ${cuotaInicial.toFixed(2)}`, y);
+    y += 6;
+    drawRow('Saldo Restante:', `Bs. ${saldo.toFixed(2)}`, y);
+    y += 6;
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...COLOR_VERDE);
+    drawRow(`Cuota Mensual (${numCuotas} meses):`, `Bs. ${cuotaMensual.toFixed(2)}`, y);
+
+    y = 270;
+    doc.setFontSize(8);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.setFont('helvetica', 'italic');
+    doc.text('Esta proforma es válida como cotización informativa.', 105, y, { align: 'center' });
+    doc.text(`Generado el: ${new Date().toLocaleString('es-BO')}`, 105, y + 4, { align: 'center' });
+
+    doc.save(`Proforma_${correlativo.replace(/\s/g, '_')}_${cliente.replace(/\s+/g, '_')}.pdf`);
+} 
 
 
 
