@@ -18,3 +18,11 @@ _backup_*
 *PRE_REFACTOR_*
 _auditoria_reporte.txt
 z ala sevidor.txt
+
+# Backups y temporales
+_backups/
+*.BACKUP_*
+*.PRE_REFACTOR_*
+*.seguridad
+*.debug
+diagnostico-*.txt
