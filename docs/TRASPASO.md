@@ -397,3 +397,61 @@ P4 — Mover .bak de public/ y public/js/ a _backups/ (después de ≥ 1 día de
 P4 — CDN sin defer (L14-18, L930) — performance cosmético
 P4 — Ajustar autoTable width (warning `0.9 units width could not fit page`)
 P4 — Ajustar mojibake de `INTEGRACIÓN` en strings de jsPDF
+
+## Actualización 2026-12-15 (cont.) — P3.3 RECUPERACIÓN EXTRACTO PROFESIONAL ✅
+
+### Contexto: Extracto volvió a formato viejo (html2canvas)
+El usuario recordaba que todos los PDFs tenían formato profesional uniforme. Descubrimos que:
+- 4 de 5 PDFs activos ya eran profesionales (Comprobante, Proforma, Retiro, Reporte)
+- Solo el Extracto había vuelto a html2canvas (formato tabla viejo)
+- En git history: commit `0f43236` (10-Dic-2026) "Mejora: Extracto de Pagos rediseñado en A4 con autoTable y bloque Total Pagado"
+- Ese commit tiene la versión profesional (jsPDF + autoTable + header + total verde + footer)
+- Se perdió en algún commit posterior (probablemente al agregar LOGO_BASE64 global en bc24391)
+
+### Fix P3.3: Recuperación de descargarExtractoPDF
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-recovery-2026-12-15T22-43-49.bak
+- Método: extractFn de 0f43236 sin base64 + reemplazo base64 → LOGO_BASE64
+- Función actual: 3283 chars (html2canvas)
+- Función nueva: 6692 chars (jsPDF + autoTable + LOGO_BASE64)
+- Adaptación: `doc.addImage('data:image/png;base64,<942KB>', 'PNG', ...)` → `doc.addImage(LOGO_BASE64, 'PNG', ...)`
+  * Usa la constante global existente (definida en bc24391)
+  * NO duplica 942KB de base64
+- Verificación pre: todos los IDs (ext_cliente, ext_ci, ext_direccion, ext_equipo, ext_marca, ext_total, extractoTbody, loadingOverlay) existen
+- Verificación pre: extractoTbody y ext_total se llenan en el código actual (L798, L816)
+- Verificación pre: LOGO_BASE64 declarado en app.js actual
+- Verificación post:
+  * node -c: sintaxis válida
+  * Función final usa jsPDF, autoTable, LOGO_BASE64
+  * Función final NO usa html2canvas
+  * Función final NO tiene base64 embebido
+
+### Estructura del Extracto profesional recuperado
+- Tamaño A4 (portrait)
+- Colores corporativos: AZUL [15,76,92], VERDE [15,118,110], ROJO [220,38,38], TEXTO [30,41,59], MUTED [100,116,139], BORDE [203,213,225], FONDO [248,250,252]
+- Márgenes: margenX = 14, anchoUtil = 182
+- Secciones:
+  1. Header: logo (LOGO_BASE64) + "INTEGRACIÓN TECNOLÓGICA" + "TECNOLOGÍA A TU ALCANCE" + "EXTRACTO DE PAGOS" rojo + chip "Emitido: fecha"
+  2. Datos cliente: card con CLIENTE, C.I., DIRECCIÓN, EQUIPO / MARCA
+  3. Tabla pagos: autoTable con 6 columnas (#, Recibo, Fecha, Mes, Estado, Monto)
+  4. Total verde: "TOTAL PAGADO A LA FECHA: XX Bs."
+  5. Footer: teléfonos + tagline verde
+  6. Save: `Extracto_<nombre_cliente>.pdf`
+- Datos fuente: DOM (ext_cliente, ext_ci, ext_direccion, ext_equipo, ext_marca, ext_total, #extractoTbody rows)
+
+### Resultado
+- 5/5 PDFs activos ahora con formato profesional uniforme:
+  * Comprobante (A5, jsPDF, QR)
+  * Proforma (A4, jsPDF, autoTable)
+  * Retiro (A5, jsPDF, QR)
+  * Reporte (A4, jsPDF, autoTable)
+  * **Extracto (A4, jsPDF, autoTable)** ← RECUPERADO
+
+### Pendientes
+- ⚠️ Prueba funcional del Extracto tras recuperación (usuario)
+- ⚠️ Prueba funcional completa (login, cliente, catálogo, deudores, editar)
+- ⚠️ Verificar key Supabase `8c8e8c72...` en dashboard (P4 seguridad)
+- P4: Mover .bak a _backups/ (después de ≥ 1 día de estabilidad)
+- P4: CDN sin defer (L14-18, L930)
+- P4: Mojibake INTEGRACI“N en strings jsPDF
+- P4: autoTable warning 0.9 units

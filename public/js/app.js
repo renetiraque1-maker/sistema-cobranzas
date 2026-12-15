@@ -834,60 +834,143 @@
     }
 
     async function descargarExtractoPDF() {
-        const { cliente, ci, direccion, equipo, marca, total, pagos } = extractoDatos;
-        document.getElementById('ext_pdf_cliente').textContent = cliente;
-        document.getElementById('ext_pdf_ci').textContent = ci;
-        document.getElementById('ext_pdf_direccion').textContent = direccion || '-';
-        document.getElementById('ext_pdf_equipo').textContent = equipo || '-';
-        document.getElementById('ext_pdf_marca').textContent = marca || '-';
-        document.getElementById('ext_pdf_total_final').textContent = total;
-        document.getElementById('ext_fecha_emision').textContent = new Date().toLocaleString('es-BO');
+    const loading = document.getElementById('loadingOverlay');
+    if (loading) loading.classList.add('show');
+    
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
-        const tbody = document.getElementById('extractoPdfTbody');
-        tbody.innerHTML = '';
-        pagos.forEach((item, index) => {
-            const f = new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' });
-            const monto = parseFloat(item.cuota) || 0;
-            tbody.innerHTML += `
-                <tr>
-                    <td class="text-center">${index + 1}</td>
-                    <td class="text-center">${item.num_recibo || '000000'}</td>
-                    <td class="text-center">${f}</td>
-                    <td class="text-center">${item.mes || '-'}</td>
-                    <td class="text-center">${item.estadoCuota || '-'}</td>
-                    <td class="text-right">${monto.toFixed(2)}</td>
-                </tr>
-            `;
+        const COLOR_AZUL = [15, 76, 92];
+        const COLOR_VERDE = [15, 118, 110];
+        const COLOR_ROJO = [220, 38, 38];
+        const COLOR_TEXTO = [30, 41, 59];
+        const COLOR_MUTED = [100, 116, 139];
+        const COLOR_BORDE = [203, 213, 225];
+        const COLOR_FONDO = [248, 250, 252];
+
+        const margenX = 14;
+        const anchoUtil = 182;
+        let y = 10;
+
+        // Obtener datos del DOM
+        const cliente = document.getElementById('ext_cliente') ? document.getElementById('ext_cliente').textContent : '-';
+        const ci = document.getElementById('ext_ci') ? document.getElementById('ext_ci').textContent : '-';
+        const direccion = document.getElementById('ext_direccion') ? document.getElementById('ext_direccion').textContent : '-';
+        const equipo = document.getElementById('ext_equipo') ? document.getElementById('ext_equipo').textContent : '-';
+        const marca = document.getElementById('ext_marca') ? document.getElementById('ext_marca').textContent : '-';
+        const totalPagado = document.getElementById('ext_total') ? document.getElementById('ext_total').textContent : '0.00';
+
+        // 1. ENCABEZADO
+        doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE); doc.setLineWidth(0.35);
+        doc.roundedRect(margenX, y, anchoUtil, 25, 4, 4, 'FD');
+
+        try { doc.addImage(LOGO_BASE64, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {}
+
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...COLOR_AZUL);
+        doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, y + 10.5);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...COLOR_VERDE);
+        doc.text("TECNOLOGÍA A TU ALCANCE, PASO A PASO.", margenX + 29, y + 16.5);
+
+        const xDerecha = margenX + anchoUtil - 4;
+        doc.setFontSize(12); doc.setTextColor(...COLOR_ROJO);
+        doc.text("EXTRACTO DE PAGOS", xDerecha, y + 9, { align: "right" });
+        doc.setFontSize(7.5); doc.setTextColor(...COLOR_AZUL);
+        doc.text("INTEGRACIÓN TECNOLÓGICA", xDerecha, y + 14, { align: "right" });
+
+        const fechaHoy = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' });
+        doc.setFillColor(254, 242, 242); doc.setDrawColor(252, 165, 165);
+        doc.roundedRect(xDerecha - 45, y + 16, 45, 6.5, 3, 3, 'FD');
+        doc.setFontSize(8); doc.setTextColor(...COLOR_ROJO);
+        doc.text("Emitido: " + fechaHoy, xDerecha - 22.5, y + 20.3, { align: "center" });
+
+        // 2. DATOS DEL CLIENTE
+        y += 30;
+        doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
+        doc.roundedRect(margenX, y, anchoUtil, 20, 3, 3, 'FD');
+
+        doc.setFontSize(9); doc.setTextColor(...COLOR_TEXTO); doc.setFont("helvetica", "bold");
+        doc.text("CLIENTE:", margenX + 4, y + 6);
+        doc.text("C.I.:", margenX + 4, y + 13);
+        doc.text("DIRECCIÓN:", margenX + 95, y + 6);
+        doc.text("EQUIPO:", margenX + 95, y + 13);
+
+        doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
+        doc.text(cliente, margenX + 20, y + 6);
+        doc.text(ci, margenX + 20, y + 13);
+        doc.text(direccion, margenX + 115, y + 6);
+        doc.text(equipo + " / " + marca, margenX + 115, y + 13);
+
+        // 3. TABLA DE PAGOS (Leer del DOM)
+        y += 25;
+        let tableBody = [];
+        const rows = document.querySelectorAll('#extractoTbody tr');
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 6) {
+                tableBody.push([
+                    cells[0].innerText,
+                    cells[1].innerText,
+                    cells[2].innerText,
+                    cells[3].innerText,
+                    cells[4].innerText,
+                    cells[5].innerText
+                ]);
+            }
         });
-        document.getElementById('loadingOverlay').classList.add('show');
-        const elemento = document.getElementById('extractoPDF');
-        setTimeout(() => {
-            html2canvas(elemento, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', width: 750, height: elemento.scrollHeight, windowHeight: elemento.scrollHeight, logging: false })
-                .then(canvas => {
-                    const { jsPDF } = window.jspdf;
-                    const pdf = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
-                    const imgWidth = 210, pageHeight = 297;
-                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-                    let heightLeft = imgHeight, position = 0;
-                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
-                    heightLeft -= pageHeight;
-                    while (heightLeft > 0) {
-                        position = heightLeft - imgHeight;
-                        pdf.addPage();
-                        pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
-                        heightLeft -= pageHeight;
-                    }
-                    pdf.save(`Extracto_${cliente.replace(/\s+/g, '_')}.pdf`);
-                    document.getElementById('loadingOverlay').classList.remove('show');
-                })
-                .catch(error => {
-                    console.error('Error en html2canvas:', error);
-                    alert('Error al generar el PDF.');
-                    document.getElementById('loadingOverlay').classList.remove('show');
-                });
-        }, 500);
+
+        doc.autoTable({
+            startY: y,
+            head: [['#', 'Recibo', 'Fecha', 'Mes', 'Estado', 'Monto (Bs.)']],
+            body: tableBody,
+            theme: 'grid',
+            styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2, textColor: COLOR_TEXTO, lineColor: COLOR_BORDE, lineWidth: 0.2 },
+            headStyles: { fillColor: COLOR_AZUL, textColor: [255,255,255], fontStyle: 'bold', fontSize: 9 },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            columnStyles: {
+                0: { cellWidth: 15, halign: 'center' },
+                1: { cellWidth: 25, halign: 'center' },
+                2: { cellWidth: 45 },
+                3: { cellWidth: 30 },
+                4: { cellWidth: 35 },
+                5: { cellWidth: 32, halign: 'right', fontStyle: 'bold' }
+            },
+            margin: { left: margenX, right: margenX }
+        });
+
+        // 4. TOTAL PAGADO (Bloque Verde)
+        let finalY = doc.lastAutoTable.finalY + 10;
+        doc.setFillColor(...COLOR_VERDE);
+        doc.roundedRect(margenX, finalY, anchoUtil, 12, 3, 3, 'F');
+        
+        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+        doc.text("TOTAL PAGADO A LA FECHA:", margenX + 5, finalY + 7.5);
+        doc.text(totalPagado + " Bs.", margenX + anchoUtil - 5, finalY + 7.5, { align: "right" });
+
+        // 5. PIE DE PÁGINA
+        finalY += 20;
+        if (finalY > 250) { doc.addPage(); finalY = 20; }
+        
+        doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
+        doc.roundedRect(margenX, finalY, anchoUtil, 12, 3, 3, 'FD');
+        
+        doc.setFontSize(7.5); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
+        doc.text("Tel.: 70862112 Lic. Mauricio Ribera  |  Tel.: 71414917 Lic. Rene Moreira", margenX + (anchoUtil / 2), finalY + 5, { align: "center" });
+        
+        doc.setFont("helvetica", "bolditalic"); doc.setTextColor(...COLOR_VERDE);
+        doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", margenX + (anchoUtil / 2), finalY + 9.5, { align: "center" });
+
+        // 6. GUARDAR
+        const nombreLimpio = cliente.replace(/\s+/g, '_');
+        doc.save(`Extracto_${nombreLimpio || 'Cliente'}.pdf`);
+
+    } catch (error) {
+        console.error("Error generando Extracto PDF:", error);
+        alert("Hubo un error al generar el PDF del extracto.");
+    } finally {
+        if (loading) loading.classList.remove('show');
     }
+}
 
     // ============================================================
     // REPORTE GENERAL
