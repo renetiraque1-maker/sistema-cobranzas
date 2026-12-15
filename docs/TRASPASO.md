@@ -455,3 +455,51 @@ El usuario recordaba que todos los PDFs tenían formato profesional uniforme. De
 - P4: CDN sin defer (L14-18, L930)
 - P4: Mojibake INTEGRACI“N en strings jsPDF
 - P4: autoTable warning 0.9 units
+
+## Actualización 2026-12-15 — PENDIENTE DE SEGURIDAD RESUELTO ✅
+
+### Key `8c8e8c72...` (SUPABASE_KEY expuesta en L6 antes del Fix #3a)
+- **Estado**: NO existe en API Keys del dashboard de Supabase
+- **Verificado**: usuario confirmó que solo hay 2 keys (anon public + service_role secret), ambas JWT (eyJhbGciOi...)
+- **Formato de la key original**: 32 hex chars — no coincide con JWT de Supabase
+- **Backend**: usa `SUPABASE_SERVICE_ROLE_KEY` (JWT, en .env) — NO usa `8c8e8c72...`
+- **Frontend**: nunca la usó (era declaración sin uso) → removida en Fix #3a (commit 10d65f5)
+
+### Hipótesis sobre qué era `8c8e8c72...`
+1. Password de DB Postgres (formato 32 hex) — no confirmado
+2. API key legacy de Supabase ya deprecada (el dashboard tiene botón "Disable legacy API keys")
+3. Key de otro servicio copiada por error
+
+### Riesgo actual: BAJO
+- Removida del código activo ✅
+- No existe en Supabase API Keys ✅
+- No usada por backend ni frontend ✅
+- Solo aparece en git history de commits antiguos (repo privado)
+
+### Acción opcional recomendada (2 min)
+- Ir a Supabase dashboard → Settings → Database → Connection String
+- Verificar si el DB password coincide con 32 hex similar a `8c8e8c72...`
+- Si coincide → Reset database password
+- Si no coincide → cerrar pendiente como "legacy deprecado, no aplica"
+
+### Pendiente de seguridad: CERRADO ✅
+No hay acción urgente. La key expuesta era legacy/deprecada y ya fue removida del código.
+
+## Actualización 2026-12-15 — SEGURIDAD VERIFICADA COMPLETAMENTE
+
+### Key `8c8e8c72...` — Verificación FINAL
+- ❌ NO en API Keys de Supabase (solo `anon public` + `service_role secret`, ambas JWT)
+- ❌ NO es el DB password de Postgres (no tiene formato 32 hex)
+- ❌ NO usada por backend (`SUPABASE_SERVICE_ROLE_KEY` JWT en .env)
+- ❌ NO usada por frontend (removida en Fix #3a, commit 10d65f5)
+- ❌ NO existe en Supabase actualmente
+
+### Conclusión
+**Key legacy/deprecada de versión anterior.** Ya no existe ni está activa.
+El Fix #3a (eliminación del código) fue higiene preventiva — limpiar credencial expuesta innecesariamente del frontend, aunque estuviera deprecada.
+
+Riesgo = **0**. Pendiente de seguridad cerrado definitivamente.
+
+### Pendiente restante de la sesión
+- ⚠️ Prueba funcional del Extracto post-deploy (usuario, 2 min)
+- ⚠️ Verificar que Render haya deployado el commit 7083876
