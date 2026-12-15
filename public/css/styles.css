@@ -61,7 +61,7 @@
         .panel-resumen .resumen-stats .stat .label { font-size: 9px; opacity: 0.8; }
         .panel-resumen .barra-progreso { margin-top: 10px; background: rgba(255,255,255,0.2); border-radius: 10px; height: 6px; overflow: hidden; }
         .panel-resumen .barra-progreso .barra { height: 100%; background: #2a9d8f; border-radius: 10px; width: 0%; transition: width 0.5s ease; }
-        #reciboCartaPDF, #extractoPDF, #reportePDF, #retiroPDF { position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1; }
+        #extractoPDF { position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1; }
         .pdf-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 15px; }
         .pdf-logo { display: flex; align-items: center; }
         .pdf-logo img { height: 70px; margin-right: 10px; object-fit: contain; }

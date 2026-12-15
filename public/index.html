@@ -151,10 +151,6 @@
                 </div>
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <span id="resumen_telefono" style="font-size: 0.85rem; opacity: 0.92; margin-right: 4px;"></span>
-                <a id="btnWhatsAppCliente" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm" style="display:none; text-decoration:none;" title="Enviar WhatsApp al cliente">
-                    <i class="fab fa-whatsapp"></i> WhatsApp
-                </a>
                 <button class="btn btn-warning btn-sm" onclick="abrirModalEdicion()" id="btnEditar" style="display:none;">
                     <i class="fas fa-edit"></i> Editar
                 </button>
@@ -312,14 +308,14 @@
 <div id="modalExtracto" class="modal">
     <div class="modal-content">
         <h3><i class="fas fa-file-alt"></i> Extracto de Pagos</h3>
-        <div id="extractoContenido">
-            <div class="extracto-cliente-info" id="extractoClienteInfo">
+        <div>
+            <div class="extracto-cliente-info">
                 <p><strong>Cliente:</strong> <span id="ext_cliente"></span></p>
                 <p><strong>C.I.:</strong> <span id="ext_ci"></span></p>
                 <p><strong>Dirección:</strong> <span id="ext_direccion"></span></p>
                 <p><strong>Equipo:</strong> <span id="ext_equipo"></span> - <span id="ext_marca"></span></p>
             </div>
-            <table class="extracto-tabla" id="extractoTabla">
+            <table class="extracto-tabla">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -349,7 +345,7 @@
     <div class="modal-content">
         <h3><i class="fas fa-chart-bar"></i> Reporte General de Cobranzas</h3>
         <!-- Resumen Financiero -->
-        <div class="resumen-financiero" id="resumenFinanciero">
+        <div class="resumen-financiero">
             <div class="item"><div class="label">Capital Total Aportado</div><div class="valor" id="rf_capital_total">0.00</div></div>
             <div class="item"><div class="label">Capital Disponible</div><div class="valor" id="rf_capital_disponible">0.00</div></div>
             <div class="item"><div class="label">Ganancia Total Generada</div><div class="valor positivo" id="rf_ganancia_total">0.00</div></div>
@@ -379,7 +375,7 @@
             </div>
         </div>
         <!-- Resumen pagos -->
-        <div class="reporte-resumen" id="reporteResumen">
+        <div class="reporte-resumen">
             <div class="reporte-resumen-item">
                 <div class="numero" id="rep_total_pagos">0</div>
                 <div class="label">Total Pagos</div>
@@ -395,7 +391,7 @@
         </div>
         <!-- Tabla -->
         <div style="overflow-x: auto;">
-            <table class="reporte-tabla" id="reporteTabla">
+            <table class="reporte-tabla">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -467,7 +463,7 @@
             </div>
         </div>
         <div style="overflow-x: auto;">
-            <table class="deudores-tabla" id="deudoresTabla">
+            <table class="deudores-tabla">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -560,57 +556,6 @@
      ============================================================ -->
 
 <!-- === RECIBO INDIVIDUAL === -->
-<div id="reciboCartaPDF" style="position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1;">
-    <div class="pdf-header">
-        <div class="pdf-logo">
-            <img src="/logoidn.png" alt="Logo" style="height:70px; margin-right:10px; object-fit:contain;" />
-            <div>
-                <div class="pdf-logo-text">INTEGRACIÓN TECNOLÓGICA</div>
-                <div style="font-size:11px; color:#555;">Tecnología a tu alcance, paso a paso</div>
-            </div>
-        </div>
-        <div class="pdf-title">
-            <h3>COMPROBANTE DE PAGO</h3>
-            <p><strong>N° Recibo:</strong> <span id="p_recibo">000000</span></p>
-        </div>
-    </div>
-
-    <div class="pdf-grid">
-        <div class="pdf-box">
-            <p><strong>Cliente:</strong> <span id="p_cliente"></span></p>
-            <p><strong>C.I.:</strong> <span id="p_ci"></span></p>
-            <p><strong>Dirección:</strong> <span id="p_direccion"></span></p>
-        </div>
-        <div class="pdf-box">
-            <p><strong>Equipo:</strong> <span id="p_equipo"></span></p>
-            <p><strong>Marca / Modelo:</strong> <span id="p_marca"></span></p>
-            <p><strong>IMEI / Serie:</strong> <span id="p_imei"></span></p>
-        </div>
-    </div>
-
-    <div class="pdf-concepto">
-        <p><strong>Mes afectado:</strong> <span id="p_mes"></span></p>
-        <p><strong>Estado / Cuota:</strong> <span id="p_estado"></span></p>
-    </div>
-
-    <div class="pdf-detalle">
-        <p><strong>Monto cancelado:</strong> <span id="p_monto">0.00</span> Bs.</p>
-        <p><strong>Monto literal:</strong> <span id="p_literal"></span></p>
-        <p><strong>Observaciones:</strong> <span id="p_obs"></span></p>
-        <p><strong>Fecha y hora:</strong> <span id="p_fecha"></span></p>
-    </div>
-
-    <div class="pdf-firmas">
-        <div class="pdf-firma">Firma del Cliente</div>
-        <div class="pdf-firma">Firma del Cobrador</div>
-    </div>
-
-    <div class="pdf-footer">
-        <p><em>Este comprobante es válido como constancia de pago.</em></p>
-        <p>INTEGRACIÓN TECNOLÓGICA - Teléfono: +591  71414917 - 70868212</p>
-        <p>Valoramos que nos permitas acompañarte en tu crecimiento</p>
-    </div>
-</div>
 
 <!-- === EXTRACTO DE PAGOS === -->
 <div id="extractoPDF" style="position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1;">
@@ -661,111 +606,8 @@
 </div>
 
 <!-- === REPORTE GENERAL === -->
-<div id="reportePDF" style="position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1;">
-    <div class="pdf-header">
-        <div class="pdf-logo">
-            <img src="/logoidn.png" alt="Logo" style="height:70px; margin-right:10px; object-fit:contain;" />
-            <div>
-                <div class="pdf-logo-text">INTEGRACIÓN TECNOLÓGICA</div>
-                <div style="font-size:11px; color:#555;">Tecnología a tu alcance, paso a paso</div>
-            </div>
-        </div>
-        <div class="pdf-title">
-            <h3>REPORTE GENERAL DE COBRANZAS</h3>
-            <p>Periodo: <span id="rep_periodo"></span></p>
-            <p>Emisión: <span id="rep_fecha_emision"></span></p>
-        </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:15px;">
-        <div style="background:#e0f2f1; padding:10px; border-radius:8px; text-align:center;">
-            <div style="font-size:20px; font-weight:bold; color:#0f4c5c;" id="rep_pdf_total_pagos">0</div>
-            <div style="font-size:11px; color:#475569;">Total Pagos</div>
-        </div>
-        <div style="background:#e0f2f1; padding:10px; border-radius:8px; text-align:center;">
-            <div style="font-size:20px; font-weight:bold; color:#0f4c5c;" id="rep_pdf_total_monto">0.00</div>
-            <div style="font-size:11px; color:#475569;">Monto Total (Bs.)</div>
-        </div>
-        <div style="background:#e0f2f1; padding:10px; border-radius:8px; text-align:center;">
-            <div style="font-size:20px; font-weight:bold; color:#0f4c5c;" id="rep_pdf_clientes">0</div>
-            <div style="font-size:11px; color:#475569;">Clientes con Pagos</div>
-        </div>
-    </div>
-
-    <table class="pdf-table" style="width:100%; border-collapse:collapse; margin:15px 0;">
-        <thead>
-            <tr>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">#</th>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">Recibo</th>
-                <th style="border:1px solid #333; padding:8px; background:#f0f0f0;">Cliente</th>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">CI</th>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">Fecha</th>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">Mes</th>
-                <th class="text-center" style="border:1px solid #333; padding:8px; background:#f0f0f0;">Estado</th>
-                <th class="text-right" style="border:1px solid #333; padding:8px; background:#f0f0f0;">Monto (Bs.)</th>
-            </tr>
-        </thead>
-        <tbody id="reportePdfTbody"></tbody>
-    </table>
-
-    <div style="font-weight:bold; font-size:14px; text-align:right; padding:8px; border-top:2px solid #0f4c5c;">
-        TOTAL GENERAL: <span id="rep_pdf_total_final">0.00</span> Bs.
-    </div>
-
-    <div class="pdf-footer">
-        <p><em>Reporte generado automáticamente.</em></p>
-        <p>INTEGRACIÓN TECNOLÓGICA - Teléfono: +591  71414917 - 70868212</p>
-        <p>valoramos que nos permitas acompañarte en tu crecimiento</p>
-    </div>
-</div>
 
 <!-- === RETIRO DE GANANCIAS === -->
-<div id="retiroPDF" style="position: absolute; left: -9999px; top: 0; width: 750px; padding: 30px; background: white; font-family: 'Times New Roman', Arial, serif; font-size: 12px; color: #000; line-height: 1.5; z-index: -1;">
-    <div class="pdf-header">
-        <div class="pdf-logo">
-            <img src="/logoidn.png" alt="Logo" style="height:70px; margin-right:10px; object-fit:contain;" />
-            <div>
-                <div class="pdf-logo-text">INTEGRACIÓN TECNOLÓGICA</div>
-                <div style="font-size:11px; color:#555;">Tecnología a tu alcance, paso a paso</div>
-            </div>
-        </div>
-        <div class="pdf-title">
-            <h3>COMPROBANTE DE RETIRO DE GANANCIAS</h3>
-            <p><strong>Código:</strong> <span id="rt_codigo"></span></p>
-        </div>
-    </div>
-
-    <div class="pdf-grid">
-        <div class="pdf-box">
-            <p><strong>Persona que recibe:</strong> <span id="rt_persona"></span></p>
-            <p><strong>Monto retirado:</strong> <span id="rt_monto">0.00</span> Bs.</p>
-        </div>
-        <div class="pdf-box">
-            <p><strong>Fecha:</strong> <span id="rt_fecha"></span></p>
-            <p><strong>Hora:</strong> <span id="rt_hora"></span></p>
-        </div>
-    </div>
-
-    <div class="pdf-detalle">
-        <p><strong>Monto literal:</strong> <span id="rt_literal"></span></p>
-        <p><strong>Observaciones:</strong> <span id="rt_obs"></span></p>
-        <hr style="margin:10px 0;" />
-        <p><strong>Saldo antes del retiro:</strong> <span id="rt_saldo_antes">0.00</span> Bs.</p>
-        <p><strong>Monto retirado:</strong> <span id="rt_monto_retirado">0.00</span> Bs.</p>
-        <p><strong>Saldo después del retiro:</strong> <span id="rt_saldo_despues">0.00</span> Bs.</p>
-    </div>
-
-    <div class="pdf-firmas">
-        <div class="pdf-firma">Firma del Receptor</div>
-        <div class="pdf-firma">Firma del Administrador</div>
-    </div>
-
-    <div class="pdf-footer">
-        <p><em>Este comprobante acredita el retiro de ganancias.</em></p>
-        <p>INTEGRACIÓN TECNOLÓGICA - Teléfono: +591  71414917 - 70868212</p>
-        <p>valoramos que nos permitas acompañarte en tu crecimiento</p>
-    </div>
-</div>
 
 <!-- ============================================================
      FIN DE PLANTILLAS PDF
@@ -898,7 +740,7 @@
         </div>
 
         <!-- Panel de resultados calculados -->
-        <div id="prof_resumen_calculos" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; text-align: center;">
                 <div>
                     <div style="font-size: 11px; color: #64748b; margin-bottom: 3px;">Recargo Calculado</div>

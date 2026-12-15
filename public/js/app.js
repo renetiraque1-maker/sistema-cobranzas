@@ -434,7 +434,7 @@
             let nombreCliente = document.getElementById('nc_nombre').value.toUpperCase().trim();
             if (clienteExistente) {
                 nombreCliente = clienteExistente.cliente;
-                if (!confirm(`âš ï¸ El cliente ${nombreCliente} ya existe.\n\n¿Desea agregar un NUEVO PRODUCTO para este cliente?`)) return;
+                if (!confirm(`⚠️ El cliente ${nombreCliente} ya existe.\n\n¿Desea agregar un NUEVO PRODUCTO para este cliente?`)) return;
             }
             const nuevo = {
                 ci: ci,
@@ -685,7 +685,7 @@
         }
         const nombre = document.getElementById('c_nombre').value;
         const equipo = document.getElementById('c_equipo').value;
-        if (!confirm(`âš ï¸ ¿Estás seguro de INACTIVAR el producto "${equipo}" del cliente "${nombre}"?\n\nEl producto quedará como inactivo pero el historial se conservará.\n\n¡Esta acción se puede deshacer!`)) return;
+        if (!confirm(`⚠️ ¿Estás seguro de INACTIVAR el producto "${equipo}" del cliente "${nombre}"?\n\nEl producto quedará como inactivo pero el historial se conservará.\n\n¡Esta acción se puede deshacer!`)) return;
 
         try {
             const res = await fetchWithAuth(`/eliminar-cliente/${productoSeleccionadoId}`, { method: 'DELETE' });
@@ -1006,8 +1006,8 @@
 
         const desde = document.getElementById('reporte_fecha_desde').value;
         const hasta = document.getElementById('reporte_fecha_hasta').value;
-        document.getElementById('rep_periodo').textContent = `${desde || 'Inicio'} - ${hasta || 'Actualidad'}`;
-        document.getElementById('rep_fecha_emision').textContent = new Date().toLocaleString('es-BO');
+        const periodo = `${desde || 'Inicio'} - ${hasta || 'Actualidad'}`;
+        const fechaEmision = new Date().toLocaleString('es-BO');
 
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
@@ -1051,8 +1051,8 @@
 
                 doc.setFontSize(9);
                 doc.setTextColor(80);
-                doc.text(`Periodo: ${document.getElementById('rep_periodo').textContent}`, pageWidth - margenX - 5, 29, { align: 'right' });
-                doc.text(`Emisión: ${document.getElementById('rep_fecha_emision').textContent}`, pageWidth - margenX - 5, 34, { align: 'right' });
+                doc.text(`Periodo: ${periodo}`, pageWidth - margenX - 5, 29, { align: 'right' });
+                doc.text(`Emisión: ${fechaEmision}`, pageWidth - margenX - 5, 34, { align: 'right' });
 
                 doc.setDrawColor(0);
                 doc.line(margenX, 37, pageWidth - margenX, 37);
@@ -1567,7 +1567,7 @@
                 document.getElementById('nuevo_password').value = '';
             } else {
                 mensaje.style.color = 'red';
-                mensaje.textContent = 'âŒ ' + (data.error || 'Error al crear usuario.');
+                mensaje.textContent = '❌ ' + (data.error || 'Error al crear usuario.');
             }
         } catch (err) {
             mensaje.style.color = 'red';
@@ -1816,222 +1816,6 @@
         }
     }
 
-    // ============================================================
-    // LÓGICA DE CATÁLOGO
-    // ============================================================
-    let catalogoGlobal = [];
-
-    function abrirModalCatalogo() {
-        document.getElementById('modalCatalogo').style.display = 'flex';
-        document.getElementById('formCatalogo').reset();
-        document.getElementById('cat_id').value = '';
-        document.getElementById('cat_equipo_input').style.display = 'none';
-        document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
-        cargarListaCatalogo();
-    }
-
-    function cerrarModalCatalogo() {
-        document.getElementById('modalCatalogo').style.display = 'none';
-    }
-
-    async function cargarListaCatalogo() {
-        try {
-            const res = await fetchWithAuth('/catalogo/listar');
-            if (res.ok) {
-                catalogoGlobal = await res.json();
-                const tbody = document.getElementById('tablaCatalogo');
-                const datalistModelos = document.getElementById('lista_modelos');
-                const selectTipo = document.getElementById('cat_equipo_select');
-                
-                tbody.innerHTML = '';
-                datalistModelos.innerHTML = '';
-                selectTipo.innerHTML = '<option value="">-- Seleccionar --</option><option value="NUEVO_TIPO" style="color: #2a9d8f; font-weight: bold;">+ Escribir nuevo tipo...</option>';
-                
-                if (catalogoGlobal.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#888;">No hay modelos registrados.</td></tr>';
-                    return;
-                }
-
-                const tiposUnicos = [...new Set(catalogoGlobal.map(m => m.equipo).filter(Boolean))];
-
-                tiposUnicos.forEach(tipo => {
-                    if(tipo !== 'NUEVO_TIPO') {
-                        selectTipo.innerHTML += `<option value="${tipo}">${tipo}</option>`;
-                    }
-                });
-
-                catalogoGlobal.forEach(m => {
-                    tbody.innerHTML += `
-                        <tr style="cursor: pointer;" onclick="editarCatalogo('${m.id}')" title="Clic para editar">
-                            <td><span class="badge badge-info">${m.equipo || 'N/A'}</span></td>
-                            <td><strong>${m.nombre_modelo}</strong></td>
-                            <td style="text-align: center;" onclick="event.stopPropagation();">
-                                <button class="btn btn-warning btn-small" onclick="editarCatalogo('${m.id}')" title="Editar"><i class="fas fa-edit"></i></button>
-                                <button class="btn btn-danger btn-small" onclick="eliminarCatalogo('${m.id}', '${m.nombre_modelo}')" title="Eliminar"><i class="fas fa-trash"></i></button>
-                            </td>
-                        </tr>
-                    `;
-                    datalistModelos.innerHTML += `<option value="${m.nombre_modelo}">`;
-                });
-            }
-        } catch (e) {
-            console.error('Error al cargar catálogo', e);
-        }
-    }
-
-    function cambiarTipoEquipo(val) {
-        const input = document.getElementById('cat_equipo_input');
-        if (val === 'NUEVO_TIPO') {
-            input.style.display = 'block';
-            input.focus();
-            input.value = '';
-        } else {
-            input.style.display = 'none';
-            input.value = '';
-        }
-    }
-
-    function editarCatalogo(id) {
-        const modelo = catalogoGlobal.find(m => m.id === id);
-        if (!modelo) return;
-
-        document.getElementById('cat_id').value = modelo.id;
-        document.getElementById('cat_nombre').value = modelo.nombre_modelo || '';
-        document.getElementById('cat_especificaciones').value = (modelo.especificaciones || '').split(', ').join('\n');
-        document.getElementById('cat_accesorios').value = (modelo.accesorios || '').split(', ').join('\n');
-
-        const selectTipo = document.getElementById('cat_equipo_select');
-        const inputTipo = document.getElementById('cat_equipo_input');
-
-        let existe = false;
-        for(let i=0; i<selectTipo.options.length; i++){
-            if(selectTipo.options[i].value === (modelo.equipo || '')) {
-                selectTipo.selectedIndex = i;
-                existe = true;
-                break;
-            }
-        }
-
-        if(existe) {
-            inputTipo.style.display = 'none';
-            inputTipo.value = '';
-        } else {
-            selectTipo.value = 'NUEVO_TIPO';
-            inputTipo.style.display = 'block';
-            inputTipo.value = modelo.equipo || '';
-        }
-
-        document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-edit"></i> Actualizar Modelo';
-        document.getElementById('modalCatalogo').scrollTop = 0;
-    }
-
-    async function eliminarCatalogo(id, nombre) {
-        if (!confirm(`¿Estás seguro de eliminar el modelo "${nombre}" del catálogo?`)) return;
-        try {
-            const res = await fetchWithAuth(`/catalogo/eliminar/${id}`, { method: 'DELETE' });
-            if (res.ok) {
-                alert('✅ Modelo eliminado.');
-                cargarListaCatalogo();
-            } else {
-                const data = await res.json();
-                alert(data.error || 'Error al eliminar.');
-            }
-        } catch (e) {
-            console.error(e);
-            alert('Error de conexión.');
-        }
-    }
-
-    const formCat1 = document.getElementById('formCatalogo');
-if (formCat1) formCat1.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const id = document.getElementById('cat_id').value;
-        const nombre = document.getElementById('cat_nombre').value.trim();
-        const selectTipo = document.getElementById('cat_equipo_select');
-        const inputTipo = document.getElementById('cat_equipo_input');
-
-        let equipo = '';
-        if (selectTipo.value === 'NUEVO_TIPO' || selectTipo.style.display === 'none') {
-            equipo = inputTipo.value.trim();
-        } else {
-            equipo = selectTipo.value.trim();
-        }
-
-        const rawSpecs = document.getElementById('cat_especificaciones').value;
-        const rawAcc = document.getElementById('cat_accesorios').value;
-
-        if (!nombre || !rawSpecs || !equipo) {
-            alert('El Tipo de Equipo, Nombre y Especificaciones son obligatorios.');
-            return;
-        }
-
-        let specsFormateadas = [];
-        rawSpecs.split('\n').forEach(linea => {
-            if (linea.trim() === '') return;
-            const partes = linea.split('\t');
-            if (partes.length >= 2) {
-                if (partes[0].toLowerCase() !== 'caracteristica') {
-                    specsFormateadas.push(partes[0].trim() + ': ' + partes[1].trim());
-                }
-            } else {
-                specsFormateadas.push(linea.trim());
-            }
-        });
-
-        let accFormateados = [];
-        if(rawAcc) {
-            rawAcc.split('\n').forEach(linea => {
-                if (linea.trim() === '') return;
-                const partes = linea.split('\t');
-                if (partes.length >= 2) {
-                    if (partes[0].toLowerCase() !== 'tipo / equipo') {
-                        accFormateados.push(partes[0].trim() + ': ' + partes[1].trim());
-                    }
-                } else {
-                    accFormateados.push(linea.trim());
-                }
-            });
-        }
-
-        const payload = {
-            nombre_modelo: nombre,
-            equipo: equipo,
-            especificaciones: specsFormateadas.join(', '),
-            accesorios: accFormateados.join(', ')
-        };
-
-        try {
-            const url = id ? `/catalogo/editar/${id}` : '/catalogo/agregar';
-            const method = id ? 'PUT' : 'POST';
-            const res = await fetchWithAuth(url, {
-                method: method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (res.ok) {
-                alert(id ? '✅ Modelo actualizado.' : '✅ Modelo agregado exitosamente.');
-                document.getElementById('formCatalogo').reset();
-                document.getElementById('cat_id').value = '';
-                document.getElementById('cat_equipo_input').style.display = 'none';
-                document.getElementById('btnGuardarCat').innerHTML = '<i class="fas fa-save"></i> Guardar Modelo';
-                cargarListaCatalogo();
-            } else {
-                alert(data.error || 'Error al guardar.');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Error de conexión.');
-        }
-    });
-
-    // Mostrar el botón para Súper Usuario
-    setTimeout(() => {
-        const btnCat = document.getElementById('btnCatalogo');
-        if (btnCat && getUserRole() === 'SUPER_USUARIO') {
-            btnCat.style.display = 'inline-flex';
-        }
-    }, 500);
 
 
 
@@ -2253,218 +2037,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    window.autocompletarModelo = function(modeloNombre) {
-        if (!modeloNombre) return;
-        const data = catalogoGlobal.find(m => m.nombre_modelo === modeloNombre);
-        if (data) {
-            document.getElementById('nc_equipo').value = data.equipo || '';
-            document.getElementById('nc_marca').value = data.nombre_modelo || '';
-            const ncSpecs = document.getElementById('nc_especificaciones');
-            if (ncSpecs) ncSpecs.value = data.especificaciones || '';
-            const ncAcc = document.getElementById('nc_accesorios');
-            if (ncAcc) ncAcc.value = data.accesorios || '';
-        }
-    };
 });
-
-// Variables globales para guardar el modelo seleccionado
-let modeloParaProforma = null;
-
-function abrirModalProforma(modelo) {
-    modeloParaProforma = modelo;
-    document.getElementById('proforma_modelo_nombre').innerText = modelo.nombre_modelo;
-    document.getElementById('modalProforma').style.display = 'flex';
-}
-
-function cerrarModalProforma() {
-    document.getElementById('modalProforma').style.display = 'none';
-}
-
-function generarPDFProforma() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    
-    // 1. Obtener datos del formulario
-    const cliente = document.getElementById('prof_cliente').value || '-';
-    const ci = document.getElementById('prof_ci').value || '-';
-    const tel = document.getElementById('prof_tel').value || '-';
-    const ciudad = document.getElementById('prof_ciudad').value || '-';
-    const direccion = document.getElementById('prof_direccion').value || '-';
-    
-    const precioTotal = parseFloat(document.getElementById('prof_precio_total').value) || 0;
-    const cuotaInicial = parseFloat(document.getElementById('prof_cuota_inicial').value) || 0;
-    const numCuotas = parseInt(document.getElementById('prof_num_cuotas').value) || 1;
-    
-    const saldoRestante = precioTotal - cuotaInicial;
-    const valorCuota = saldoRestante / numCuotas;
-
-    // 2. Encabezado: Logo y Títulos
-    // Nota: Asegúrate de tener el logo en public/img/logo.png
-    try {
-        doc.addImage('/img/logo.png', 'PNG', 15, 10, 35, 25);
-    } catch(e) { console.log("No se pudo cargar el logo"); }
-
-    doc.setFontSize(16);
-    doc.setTextColor(15, 76, 92); // Color azul oscuro
-    doc.setFont("helvetica", "bold");
-    doc.text("INTEGRACIÓN TECNOLÓGICA", 55, 20);
-    
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(100, 100, 100);
-    doc.text("TECNOLOGÍA A TU ALCANCE, PASO A PASO.", 55, 26);
-
-    // Recuadro de PROFORMA
-    doc.setDrawColor(200, 50, 50);
-    doc.setTextColor(200, 50, 50);
-    doc.rect(140, 10, 55, 15);
-    doc.setFont("helvetica", "bold");
-    doc.text("PROFORMA / COTIZACIÓN", 167, 18, { align: "center" });
-    
-    doc.setFontSize(10);
-    const nroProforma = "N.º " + Math.floor(Math.random() * 1000 + 100); // Puedes hacerlo autoincremental
-    doc.text(nroProforma, 185, 28, { align: "right" });
-
-    // 3. Datos del Cliente
-    const fecha = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' });
-    
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(0, 0, 0);
-    doc.text("CLIENTE:", 15, 45);
-    doc.text("C.I.:", 15, 52);
-    
-    doc.setFont("helvetica", "normal");
-    doc.text(cliente, 40, 45);
-    doc.text(ci, 40, 52);
-
-    doc.setFont("helvetica", "bold");
-    doc.text("FECHA:", 110, 45);
-    doc.text("TEL.:", 110, 52);
-    
-    doc.setFont("helvetica", "normal");
-    doc.text(fecha, 130, 45);
-    doc.text(tel, 130, 52);
-
-    doc.setFont("helvetica", "bold");
-    doc.text("DIRECCIÓN:", 15, 59);
-    doc.text("CIUDAD:", 110, 59);
-    
-    doc.setFont("helvetica", "normal");
-    doc.text(direccion, 40, 59);
-    doc.text(ciudad, 130, 59);
-
-    // 4. Tabla de Especificaciones
-    doc.setFillColor(15, 76, 92);
-    doc.rect(15, 65, 180, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.text(`DETALLE DE LA COTIZACIÓN: ${modeloParaProforma.nombre_modelo}`, 20, 71);
-
-    const specsArray = modeloParaProforma.especificaciones ? modeloParaProforma.especificaciones.split(',').map(s => [s.split(':')[0] || 'Detalle', s.split(':')[1] || s]) : [];
-    
-    doc.autoTable({
-        startY: 73,
-        head: [['CARACTERÍSTICA', 'ESPECIFICACIÓN']],
-        body: specsArray,
-        theme: 'grid',
-        headStyles: { fillColor: [15, 76, 92], fontSize: 9 },
-        bodyStyles: { fontSize: 8 },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 60 } }
-    });
-
-    // 5. Tabla de Equipos y Accesorios
-    let currentY = doc.lastAutoTable.finalY + 5;
-    doc.setFillColor(15, 76, 92);
-    doc.rect(15, currentY, 180, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.text("EQUIPO Y OTROS ACCESORIOS", 20, currentY + 6);
-
-    const accArray = modeloParaProforma.accesorios ? modeloParaProforma.accesorios.split(',').map(a => ['Accesorio', a]) : [];
-    // Agregar el equipo principal
-    accArray.unshift(['Equipo', modeloParaProforma.nombre_modelo]);
-
-    doc.autoTable({
-        startY: currentY + 8,
-        head: [['TIPO / EQUIPO', 'MARCA / MODELO / DETALLE']],
-        body: accArray,
-        theme: 'grid',
-        headStyles: { fillColor: [15, 76, 92], fontSize: 9 },
-        bodyStyles: { fontSize: 8 },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 60 } }
-    });
-
-    // 6. Tabla de Plan de Pagos
-        // Tabla de Pagos con autoTable (Fondo blanco garantizado)
-    y += 8;
-    doc.autoTable({
-        startY: y,
-        head: [['PLAN DE PAGO A CRÉDITO', 'MONTO']],
-        body: [
-            ['Cuota inicial', formatBs(cuotaInicial)],
-            [`${numCuotas} cuotas`, formatBs(saldoRedondeadoTotal)],
-            ['TOTAL, A CRÉDITO RESTANTE:', formatBs(saldoRedondeadoTotal)]
-        ],
-        theme: 'plain',
-        styles: {
-            font: 'helvetica',
-            fontSize: 9,
-            cellPadding: 1, // 👈 CAMBIADO A 1.5 PARA QUE SEA COMPACTO Y UNIFORME
-            textColor: COLOR_TEXTO,
-            lineColor: COLOR_BORDE,
-            lineWidth: 0.2
-        },
-        headStyles: {
-            fillColor: COLOR_FONDO,
-            textColor: COLOR_TEXTO,
-            fontStyle: 'bold',
-            lineWidth: 0.2,
-            lineColor: COLOR_BORDE
-        },
-        bodyStyles: {
-            fillColor: [255, 255, 255], 
-            lineWidth: 0.2,
-            lineColor: COLOR_BORDE
-        },
-        columnStyles: {
-            0: { cellWidth: anchoUtil * 0.65, fontStyle: 'bold' },
-            1: { halign: 'right', cellWidth: anchoUtil * 0.35, fontStyle: 'bold' }
-        },
-        didParseCell: function(data) {
-            if (data.section === 'body' && data.row.index === 2) {
-                data.cell.styles.textColor = [255, 255, 255];
-                data.cell.styles.fillColor = data.column.index === 0 ? COLOR_VERDE : COLOR_AZUL;
-            }
-        },
-        margin: { left: margenX, right: margenX }
-    });
-
-    // 7. Pie de Página
-    currentY = doc.lastAutoTable.finalY + 10;
-    doc.setFontSize(8);
-    doc.setTextColor(150, 150, 150);
-    doc.text("*Nota: La proforma tiene validez para 5 días a partir de la fecha de emisión", 15, currentY);
-
-    currentY += 20;
-    doc.setDrawColor(0, 0, 0);
-    doc.line(30, currentY, 80, currentY);
-    doc.line(120, currentY, 170, currentY);
-    
-    doc.setTextColor(0, 0, 0);
-    doc.setFont("helvetica", "bold");
-    doc.text("Elaborado / Entregado", 55, currentY + 5, { align: "center" });
-    doc.text("Cliente / Aceptación", 145, currentY + 5, { align: "center" });
-
-    currentY += 15;
-    doc.setFillColor(15, 76, 92);
-    doc.rect(0, currentY, 210, 15, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(8);
-    doc.text("Tel.: 70862112 Lic. Mauricio Ribera | Tel.: 71414917 Lic. Rene Moreira", 105, currentY + 6, { align: "center" });
-    doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", 105, currentY + 11, { align: "center" });
-
-    // 8. Guardar
-    doc.save(`Proforma_${modeloParaProforma.nombre_modelo}_${cliente.replace(/\s+/g, '_')}.pdf`);
-}
 
 // ==========================================
 // MÓDULO DE PROFORMAS GLOBAL (V3 - CÁLCULOS Y RECARGOS)

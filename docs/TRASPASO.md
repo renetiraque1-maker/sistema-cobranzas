@@ -1,0 +1,399 @@
+﻿# TRASPASO — sistema-cobranzas
+
+## Info general
+- Ruta: D:\sistema-cobranzas
+- Estado: PRODUCCIÓN (clientes activos — cambios con backup obligatorio)
+- Objetivo: corregir falencias/incoherencias/código muerto paso a paso; luego agregar features
+
+## Stack (verificado)
+- Backend: Node.js — server.js (27.4 KB), db.js (1.0 KB), create-superuser.js (3.0 KB)
+- Frontend: Vanilla JS — public/js/app.js (~122 KB, defer)
+- HTML: public/index.html (181 IDs únicos, 0 duplicados, 0 scripts inline)
+- DB/Auth: Supabase (@supabase/supabase-js@2 CDN)
+- PDF: html2canvas 1.4.1 + jsPDF 2.5.1 + jspdf-autotable 3.5.31 (CDN)
+- QR: qrcodejs 1.0.0 (CDN)
+- Herramientas: PowerShell 5.1, Node.js
+
+## Reglas de trabajo
+1. Verificar antes de cambiar. Nunca suponer ni inventar.
+2. Backup antes de tocar producción.
+3. Documentar todo aquí.
+4. Auditar con Node scripts en %TEMP% (no contaminar el proyecto).
+5. Cada fix: verificación pre → aplicar → verificación post → re-auditoría.
+
+## Estado: 2026-12-15 — FASE P1 CERRADA ✅
+
+### Fix #1: Eliminación "Proforma vieja" ✅
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-2026-12-15T02-51-08.bak
+- Eliminadas: 199 líneas (L2271-2469)
+- Símbolos eliminados (todos sin callers, verificado):
+  * let modeloParaProforma
+  * function abrirModalProforma()
+  * function cerrarModalProforma()
+  * function generarPDFProforma() (usaba IDs inexistentes prof_precio_total, proforma_modelo_nombre, modalProforma)
+- Verificado con node -c
+- Funciones activas preservadas: abrirModalNuevaProforma, generarPDFProformaGlobal, calcularProforma, cargarAccesoriosProforma
+
+### Fix #2: Eliminación "autocompletarModelo" ✅
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-2026-12-15T03-06-01.bak
+- Eliminadas: 12 líneas (L2257-2268)
+- Símbolos eliminados: window.autocompletarModelo (0 callers en todo el proyecto)
+- Verificado con node -c
+- catalogoGlobal preservado (12 usos activos en otros lados)
+- Funciones activas intactas: generarPDFProformaGlobal, calcularProforma
+
+### Auditoría post-fix #2: 0 HUÉRFANOS ✅
+- Archivos: 27 (excluye node_modules)
+- .js activos: 4
+- IDs HTML: 181 únicos, 0 duplicados
+- Referencias JS: 360
+- Huérfanos: 0
+- Scripts inline: 0
+
+### Métricas acumuladas
+- app.js: 130.6 KB → ~122 KB (−8.6 KB)
+- Referencias JS: 375 → 360
+- Huérfanos: 6 → 0
+
+## Estado de backups activos (5)
+- _backups\20261214-152824\index.html.BACKUP_OK_20261203_231635
+- _backups\20261214-152824\server.js.BACKUP_OK_20261203_231635
+- _backups\20261214-152824\server.js.debug
+- _backups\20261214-152824\styles.css.seguridad
+- public/js/app.js.pre-fix-2026-12-15T02-51-08.bak (Fix #1)
+- public/js/app.js.pre-fix-2026-12-15T03-06-01.bak (Fix #2)
+⚠️  Regla: no borrar .bak de public/js/ hasta ≥ 1 día de uso real en producción
+
+## Hallazgo abierto: BLOQUE 1 DUPLICADO (P2) — análisis en curso
+
+Dos bloques con la misma lógica de catálogo:
+- Bloque 1 (L~1820-2041): LEGACY. Define `function X()` (locales) + `let catalogoGlobal = []` (local). Sin guard `selectProforma`.
+- Bloque 2 (L2043-2269): ACTIVO. Dentro de DOMContentLoaded. Define `window.X = function()`. Con guard `selectProforma = null` (fix de sesión anterior).
+
+Verificaciones hechas:
+- Solo 1 DOMContentLoaded en todo el archivo → L2042 (bloque 2)
+- Bloque 1 indentado 4 espacios (dentro de contenedor padre a indentar)
+- Todas las llamadas a las 6 funciones son INTERNAS a bloque 1 (incluyendo onclick en template strings → apuntan a window.X global = bloque 2)
+- Bloque 1 NO tiene callers externos → altamente probable dead code
+
+Falta verificar (crítico para borrar con precisión):
+- ¿Cuál es el contenedor padre de bloque 1? (IIFE, async function, try, etc.)
+- ¿Dónde cierra exactamente bloque 1? (NO es L2035 — ese cierra un setTimeout interno)
+
+## Roadmap actualizado
+
+P1 — Auditoría 0 huérfanos (eliminar código muerto con crashes) ✅ CERRADA
+P2 — Eliminación bloque 1 duplicado (código catálogo legacy) ⏳
+P3 — Mojibake UTF-8 en comentarios de app.js (L1821 "LÃ“GICA", L2021 "â”€")
+P3 — Depurar 43 IDs HTML sin uso (falsos positivos vs dead real)
+P4 — Mover .bak de public/js/ a _backups\ (después de estabilidad)
+P4 — CDN sin defer (L14-18, L930) — performance
+
+## Actualización 2026-12-15 (cont.) — FIX #3 APLICADO
+
+### Fix #3a: Eliminación de SUPABASE_KEY expuesta ✅
+- Archivo: public/js/app.js (L6 antes del fix)
+- Backup: public/js/app.js.pre-fix-2026-12-15T03-21-59.bak
+- Eliminada: `const SUPABASE_KEY = '8c8e8c72...'` (dead code, 0 usos verificados)
+- Motivo: credencial expuesta en frontend público innecesariamente
+- Análisis: NO era service_role key de Supabase (formatos no coinciden)
+- Follow-up requerido (usuario): verificar en Supabase dashboard si la key `8c8e8c72...` sigue activa y revocarla si es así
+
+### Fix #3b: Eliminación bloque 1 duplicado (catálogo legacy) ✅
+- Archivo: public/js/app.js
+- Backup: mismo del Fix #3a (los 2 fixes aplicados en una pasada)
+- Eliminadas: 216 líneas (L1819-2034)
+- Eliminados:
+  * 6 funciones locales (function X(), no window.X): abrirModalCatalogo, cerrarModalCatalogo, cargarListaCatalogo, cambiarTipoEquipo, editarCatalogo, eliminarCatalogo
+  * let catalogoGlobal (top-level, solo usado por las 6 funciones muertas)
+  * const formCat1 + formCat1.addEventListener('submit', ...) ← BUG ACTIVO RESUELTO
+  * setTimeout(500ms) redundante para btnCatalogo
+  * Mojibake en comentarios (L1821 "LÃ“GICA DE CATÃLOGO", L2025 "conexiÃ³n", L2014 "âœ...")
+- Verificado con node -c
+
+### 🚨 BUG ACTIVO RESUELTO: double-listener en formCatalogo
+- formCat1 (L1946 bloque 1) y formCat (L2172 bloque 2) ambos apuntaban al mismo elemento DOM: getElementById('formCatalogo')
+- Ambos registraban addEventListener('submit', ...) → cada submit ejecutaba 2 handlers → 2 fetch POST/PUT al servidor
+- Posibles síntomas en producción: modelos duplicados en DB, alerts erróneos ("Error al guardar") cuando el guardado sí funcionaba, race conditions
+- Fix: eliminar bloque 1 → solo queda el listener de bloque 2
+
+### Verificación post-fix #3
+- node -c: sintaxis OK
+- Bloque 2 (activo) intacto: window.abrirModalCatalogo, window.cargarListaCatalogo, window.editarCatalogo, etc.
+- const formCat (bloque 2) intacto + su addEventListener('submit') único
+- generarPDFProformaGlobal, calcularProforma intactas
+- DOMContentLoaded intacto
+- SUPABASE_KEY, formCat1, bloque 1 eliminados
+- Auditoría: 0 huérfanos (pendiente confirmar con re-corrida)
+
+### Métricas acumuladas (3 fixes aplicados)
+- app.js: 130.6 KB → ~113.5 KB (−17 KB, −13%)
+- Referencias JS: 375 → ~345
+- Huérfanos: 6 → 0
+- Backups activos: 4 .bak nuevos en public/js/ + 4 en _backups\ = 8 total
+
+### Pendientes
+P3 — Mojibake UTF-8 restante (comentarios no eliminados con bloque 1)
+P3 — Depurar 47 IDs HTML sin uso (subió de 41 → 47 por IDs que solo usaba bloque 1)
+P4 — Mover .bak a _backups\ (después de ≥ 1 día de uso real)
+P4 — CDN sin defer (L14-18, L930)
+P4 — Verificar la key legacy expuesta en Supabase dashboard
+
+## Actualización 2026-12-15 — P2 CERRADA OFICIALMENTE
+
+### Confirmación post-fix #3
+- Auditoría: 0 huérfanos ✅
+- app.js: 113.3 KB (era 130.6 KB al inicio de la sesión, −13.2%)
+- Referencias JS: 330 (era 375)
+- Double-listener en formCatalogo: RESUELTO ✅
+  * Antes: formCat1 (bloque 1) + formCat (bloque 2) → 2 submit handlers
+  * Ahora: solo formCat (bloque 2) → 1 submit handler
+  * Verificado: formCat1 = 0 hits, formCat = solo bloque 2
+- IDs sin uso JS: 41 (sin cambio — los cat_* se usan en bloque 2 también)
+
+### Correcciones a la entrada anterior
+- Backups activos: 7 total (3 .bak en public/js/ + 4 en _backups/), NO 8
+  * Fix #3a y #3b se aplicaron juntos en 1 .bak
+- IDs sin uso: 41 (sin cambio), NO 47
+
+### Estado de fases
+P1 — Auditoría 0 huérfanos ✅ CERRADA
+P2 — Bloque 1 duplicado + double-listener ✅ CERRADA
+P3 — Mojibake UTF-8 en comentarios ⏳ PRÓXIMO
+P3 — Depurar 41 IDs HTML sin uso ⏳
+P4 — Mover .bak a _backups\ (después de estabilidad) ⏳
+P4 — CDN sin defer ⏳
+P4 — Verificar key expuesta en Supabase dashboard ⏳ (ACCIÓN USUARIO)
+
+### ⚠️ PENDIENTE CRÍTICO antes de P3: prueba funcional en producción
+No hemos probado la app en el navegador tras los 3 fixes. Antes de más cambios
+de código, el usuario debe verificar:
+1. Login sin errores en consola (F12 → Console)
+2. Catálogo: crear 1 modelo → verificar que aparece 1 vez (antes podía duplicarse)
+3. Catálogo: editar modelo existente → sin "Error al guardar" falso
+4. Catálogo: eliminar modelo → desaparece
+5. Proforma: abrir, seleccionar modelo, generar PDF
+6. Otras features activas: nuevo cliente, retiro, crear usuario
+
+Si algo falla → restaurar backup:
+Copy-Item "public\js\app.js.pre-fix-2026-12-15T03-21-59.bak" "public\js\app.js" -Force
+
+### ⚠️ PENDIENTE CRÍTICO de seguridad: verificar key en Supabase
+La key `8c8e8c72...` fue eliminada del código pero el usuario debe verificar
+en el dashboard de Supabase (proyecto `jzphjuzluogyciyzlkad`) si sigue activa.
+Si sí → revocarla. Si no → no hay urgencia.
+
+## Actualización 2026-12-15 (cont.) — P3.1 COMPLETADO ✅
+
+### Fix P3.1: Mojibake UTF-8 en strings de app.js
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-2026-12-15T03-36-30.bak
+- 3 reemplazos exactos con bytes confirmados por diagnóstico:
+  * L437, L688: U+00E2 U+0161 U+00A0 U+00EF U+00B8 U+008F (6 chars) → U+26A0 U+FE0F (⚠️)
+  * L1570: U+00E2 U+009D U+0152 (3 chars) → U+274C (❌)
+- Verificado con node -c
+- 140 caracteres españoles bien formados conservados
+- Δ bytes: −15 bytes (emojis reales ocupan menos que mojibake)
+- 0 controles huérfanos (U+009D, U+008F → 0) — bug del fix v1 evitado
+
+### Verificación post-fix adicional
+- ⚠️ (U+26A0+U+FE0F) total: 3
+  * L437: fix (era âšï¸)
+  * L660: PREEXISTENTE legítimo (`estado = '⚠️ Atrasado'`)
+  * L688: fix (era âšï¸)
+- ❌ (U+274C) total: 1
+  * L1570: fix (era âŒ con 9D invisible)
+
+### Sesión P3.1 — historial de intentos
+1. Escaneo inicial → 3 mojibake detectados (L437, L688, L1570) ✅
+2. Diagnóstico v1 (incompleto) → faltaba codepoint de L1570, faltaba byte 8F de ⚠️
+3. Fix v1 → falló en fix 2 (buscaba 2 chars, reales son 3) → abortó antes de escribir → app.js intacto ✅
+4. Diagnóstico v2 → bytes exactos confirmados
+5. Fix v2 → aplicado correctamente ✅
+6. Verificación post → 3 ⚠️ (2 fijos + 1 legítimo), 1 ❌, 0 controles huérfanos ✅
+
+### Métricas post P3.1
+- app.js: 116049 → 116034 bytes (−15 bytes)
+- Mojibake en app.js: 3 → 0
+- Caracteres españoles bien formados: 140 (sin cambio)
+- Backup nuevo: 1
+
+### Diagnóstico de mojibake completo (proyecto)
+- app.js: 3 → 0 ✅
+- docs/TRASPASO.md: 5 hallazgos → intencionales (citas de documentación)
+- Otros (index.html, server.js, db.js, css): 0
+- Encoding app.js: UTF-8 sin BOM
+
+### Roadmap actualizado
+P1 — 0 huérfanos ✅ CERRADA
+P2 — Bloque 1 duplicado + double-listener ✅ CERRADA
+P3.1 — Mojibake UTF-8 ✅ CERRADA
+P3.2 — Depurar 41 IDs HTML sin uso ⏳ PRÓXIMO
+P4 — Mover .bak a _backups\ (después de estabilidad) ⏳
+P4 — CDN sin defer (L14-18, L930) ⏳
+P4 — Verificar key expuesta en Supabase dashboard ⏳ (ACCIÓN USUARIO)
+
+### Pendientes de acción del usuario (heredados de P2)
+- Prueba funcional en producción: 7 tests (login, catálogo CRUD, proforma, cliente, retiro, usuarios)
+- Verificar en Supabase dashboard si la key legacy 8c8e8c72... sigue activa → revocar si aplica
+
+## Incidente 2026-12-15 — Fase A ROLLBACK (regresión introducida)
+
+### Qué pasó
+Fase A eliminó 154 líneas del HTML (3 bloques PDF legacy: reciboCartaPDF,
+reportePDF, retiroPDF). El bloque reportePDF contenía 2 IDs que el JS usa
+activamente: rep_periodo y rep_fecha_emision (L675-676 en el HTML pre-fix).
+
+### Bug introducido
+descargarReportePDF() (app.js:1004) hacía:
+  - L1009: document.getElementById('rep_periodo').textContent = ...
+  - L1010: document.getElementById('rep_fecha_emision').textContent = ...
+  - L1054-1055: doc.text(`Periodo: ${document.getElementById('rep_periodo').textContent}`, ...)
+
+Al desaparecer los 2 IDs del HTML → getElementById → null → TypeError.
+El botón "Descargar PDF" del modal Reporte General (HTML:422) fallaba en producción.
+
+### Causa raíz (mi error)
+Fase A verificó que los 27 templates (p_*, rep_pdf_*, rt_*) NO tenían hits en JS,
+pero NO verificó que TODOS los IDs dentro del bloque estuvieran sin uso.
+Los 2 IDs activos (rep_periodo, rep_fecha_emision) no estaban en la lista de
+41 "sin uso" originales porque SÍ se usaban → invisibles al análisis de Fase A.
+
+### Rollback aplicado
+Backups restaurados:
+  - public/index.html.pre-fix-2026-12-15T03-48-01.bak → public/index.html
+  - public/css/styles.css.pre-fix-2026-12-15T03-48-01.bak → public/css/styles.css
+
+Estado post-rollback: 0 huérfanos (verificado con auditoría).
+
+### Lección aprendida
+Antes de eliminar un bloque HTML completo:
+1. Listar TODOS los IDs dentro del bloque (no solo los "sin uso")
+2. Cross-check contra TODOS los IDs referenciados por JS
+3. Si intersección ≠ ∅ → NO eliminar sin preservar los IDs activos
+
+### Plan para reaplicar Fase A
+1. Refactorizar descargarReportePDF() para NO depender del DOM
+   (usar variables locales en vez de getElementById().textContent)
+2. Verificar que el PDF se genera sin necesitar rep_periodo/rep_fecha_emision en HTML
+3. Reaplicar Fase A con cross-check completo
+4. Verificar con prueba funcional que los 5 PDFs siguen funcionando
+
+### Estado del traspaso
+- P3.2 Fase A: ROLLBACK aplicado ✅ (estado pre-Fase A)
+- P3.2 Fase A (reaplicación): PENDIENTE tras refactor de descargarReportePDF
+- 41 IDs sin uso siguen pendientes (Fase A las eliminaría, + Fase B las restantes)
+
+## Actualización 2026-12-15 — P3.2 FASE A v2 + REFACTOR APLICADOS ✅
+
+### Refactor: descargarReportePDF() sin dependencia del DOM
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-refactor-2026-12-15T04-01-13.bak
+- Cambio: reemplaza `document.getElementById('rep_periodo').textContent` (2 sets + 2 gets) por variables locales `periodo` y `fechaEmision`
+- 4 líneas modificadas (L1009, L1010, L1054, L1055)
+- Verificación: `rep_periodo` = 0 refs en JS, `rep_fecha_emision` = 0 refs en JS
+- node -c: OK
+- Prueba funcional: PDF generado con `Periodo: 2026-11-15 - 2026-12-15` y `Emisión: ...` correctamente (capturas)
+
+### Fase A v2: Eliminación 3 bloques PDF legacy + CSS
+- Archivos: public/index.html, public/css/styles.css
+- Backups: index.html.pre-fix-2026-12-15T04-05-09.bak + styles.css.pre-fix-2026-12-15T04-05-09.bak
+- Eliminado de HTML: 154 líneas (L563-613, L664-720, L723-768) = 3 divs completos con 33 IDs
+- CSS: regla `#reciboCartaPDF, #extractoPDF, #reportePDF, #retiroPDF` → `#extractoPDF`
+- Delta HTML: 934 → 780 líneas (−154, −16.5%)
+- Delta CSS: 13675 → 13633 chars (−42)
+- node -c: OK
+- **Cross-check (verificación que faltó en v1)**: 0 IDs activos dentro de los bloques → OK
+- **Post-verificación**: 0 IDs activos perdidos → OK
+- extractoPDF preservado en HTML + CSS (html2canvas activo)
+- 3 IDs muertos eliminados del CSS
+
+### Lección aprendida (repetida y ahora documentada)
+Antes de eliminar un bloque HTML completo:
+1. Listar TODOS los IDs dentro (no solo los de la lista "sin uso")
+2. Cross-check contra TODOS los IDs referenciados por JS
+3. Si intersección ≠ ∅ → refactorizar JS o preservar los IDs antes de borrar
+4. Después de aplicar: verificar que NINGÚN ID activo se perdió
+
+### Estado post-Fase A v2 (a confirmar con re-auditoría)
+- Huérfanos esperados: 0
+- IDs sin uso esperados: 10-12 (los originales 10 + rep_periodo/rep_fecha_emision ahora sin uso JS)
+- HTML: 148 IDs
+
+### Pendientes
+P3.2 Fase B — limpiar los 10-12 IDs sin uso restantes (5 cosméticos, 3 tablas, 2 dead, + 2 refactor)
+P3.3 — Mojibake `INTEGRACI“N TECNOL“GICA` en PDFs (cosmético, jsPDF/encoding)
+P4 — Mover .bak a _backups\ (después de ≥ 1 día de estabilidad)
+P4 — CDN sin defer (L14-18, L930)
+P4 — Verificar key Supabase `8c8e8c72...` en dashboard (ACCIÓN USUARIO PENDIENTE)
+P4 — Prueba funcional general de los 7 tests (algunos ya pasaron: catálogo, reporte)
+
+## Actualización 2026-12-15 — P3.2 FASE B COMPLETADA — AUDITORÍA 100% LIMPIA ✅
+
+### Fase B: Eliminación de 10 IDs sin uso
+- Archivo: public/index.html
+- Backup: public/index.html.pre-fix-2026-12-15T04-11-37.bak
+- Acciones:
+  * 2 elementos eliminados completamente:
+    - resumen_telefono (L154, span vacío)
+    - btnWhatsAppCliente (L155-157, <a> display:none, href="#")
+  * 8 atributos id quitados (elementos preservados):
+    - extractoContenido (div padre)
+    - extractoClienteInfo (div padre)
+    - extractoTabla (table, class="extracto-tabla" preservada)
+    - resumenFinanciero (div padre)
+    - reporteResumen (div padre)
+    - reporteTabla (table, class="reporte-tabla" preservada)
+    - deudoresTabla (table, class="deudores-tabla" preservada)
+    - prof_resumen_calculos (div padre)
+- Delta HTML: 780 → 776 líneas (−4)
+- IDs HTML: 148 → 138 (−10)
+- Verificación pre: 10 IDs x1, 20 hijos activos, 3 clases CSS
+- Verificación post: node -c OK, 10 IDs eliminados, 20 hijos activos preservados, 3 clases CSS preservadas, div padre L153 con btnEditar intacto
+
+### 🎉 Auditoría post-Fase B — 100% LIMPIA
+- IDs HTML: 138
+- Referencias JS: 138
+- ❌ Huérfanos: 0
+- 💡 IDs sin uso JS: 0
+- ✅ 0 duplicados (verificado en auditorías anteriores)
+- ✅ 0 scripts inline (verificado en auditorías anteriores)
+- ✅ 0 mojibake en app.js (P3.1)
+- ✅ 0 código muerto conocido
+
+### Métricas totales de la sesión completa
+| Métrica | Inicio sesión | Final |
+|---|---|---|
+| app.js | 130.6 KB | 113.3 KB (−17.3 KB, −13.2%) |
+| index.html | 934 líneas (181 IDs) | 776 líneas (138 IDs) |
+| styles.css | 13675 chars | 13633 chars |
+| Referencias JS | 375 | 138 |
+| Huérfanos | 6 | 0 |
+| IDs sin uso JS | 41 | 0 |
+| Mojibake en app.js | 3 | 0 |
+| Backups activos | 4 | 14+ (.bak nuevos en public/ y public/js/) |
+
+### Fixes aplicados en la sesión completa
+1. P1 — Eliminación Proforma vieja (199 líneas, −7.5 KB)
+2. P1 — Eliminación autocompletarModelo (12 líneas)
+3. P2 — Eliminación bloque 1 duplicado + SUPABASE_KEY expuesta (216 líneas, bug double-listener resuelto)
+4. P3.1 — 3 mojibake UTF-8 arreglados (L437, L688, L1570)
+5. Refactor — descargarReportePDF sin dependencia del DOM (4 líneas)
+6. P3.2 Fase A v1 → rollback (regresión rep_periodo/rep_fecha_emision)
+7. P3.2 Fase A v2 — 3 bloques PDF legacy + CSS (154 líneas)
+8. P3.2 Fase B — 10 IDs sin uso (4 líneas + 8 atributos id)
+
+### Pendientes de acción del usuario
+1. 🔴 BLOQUEANTE: Prueba funcional PDF Extracto (validar Fase A v2)
+2. Prueba funcional PDFs restantes (Recibo, Retiro, Proforma)
+3. Prueba funcional general (login, cliente, catálogo, deudores, editar)
+4. Verificar key Supabase `8c8e8c72...` en dashboard (P4 seguridad)
+
+### Pendientes de trabajo (próximas sesiones)
+P3.3 — Mojibake `INTEGRACI“N TECNOL“GICA` en PDFs (jsPDF encoding)
+P4 — Mover .bak de public/ y public/js/ a _backups/ (después de ≥ 1 día de estabilidad)
+P4 — CDN sin defer (L14-18, L930) — performance cosmético
+P4 — Ajustar autoTable width (warning `0.9 units width could not fit page`)
+P4 — Ajustar mojibake de `INTEGRACIÓN` en strings de jsPDF
