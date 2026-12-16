@@ -688,3 +688,27 @@ Los 5/5 PDFs activos tienen formato profesional uniforme.
 - CDN sin defer (L14-18, L930) — cosmético
 - autoTable warning 0.9 units — cosmético (opcional)
 - Helpers compartidos PDF (opcional)
+
+## Actualización 2026-12-16 — VERIFICACIÓN EN PRODUCCIÓN ✅
+
+### Deploy en Render
+- Commit 403fc5c deployado en producción
+- URL: https://sistema-cobranzas-gy7v.onrender.com
+- App carga sin errores rojos
+- 5/5 PDFs verificados: logo, formato, header card, footer card, líneas horizontales
+
+### Warning preexistente (decisión: NO TOCAR)
+- `Of the table content, 0.9 units width could not fit page` (jspdf.plugin.autotable)
+- Es warning amarillo cosmético, no error rojo
+- Preexistente (no lo introdujo ninguno de los 4 fixes)
+- No afecta generación ni visual del PDF
+- **Decisión: Opción A (dejar como está)** — el PDF sale perfecto, el warning es invisible para el usuario final
+
+### Sesión de mejoras PDF — CERRADA ✅
+- 5/5 PDFs profesionales y uniformes en producción
+- 4 fixes aplicados + pusheados + deployados
+- 0 errores reales
+
+### Próximo objetivo de la sesión: MEJORAR WHATSAPP
+- Analizar flujo actual de WhatsApp (botón verde en historial de pagos)
+- Identificar mejoras posibles (mensajes, PDFs adjuntos, etc.)
