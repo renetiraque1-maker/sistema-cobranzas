@@ -7,6 +7,29 @@
     // Logo incrustado en Base64 para PDFs
     const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."; // (Aquí va tu string gigante de base64)
 
+
+    // ============================================================
+    // HELPER: Carga logoidn.png como data URL (para jsPDF)
+    // ============================================================
+    async function cargarLogoPDF() {
+        return new Promise((resolve) => {
+            const logoImg = new Image();
+            logoImg.onload = function() {
+                const canvas = document.createElement('canvas');
+                canvas.width = logoImg.width;
+                canvas.height = logoImg.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(logoImg, 0, 0);
+                resolve(canvas.toDataURL('image/png'));
+            };
+            logoImg.onerror = function() {
+                console.warn('No se pudo cargar el logo, se continuará sin él.');
+                resolve(null);
+            };
+            logoImg.src = '/logoidn.png';
+        });
+    }
+
     // ============================================================
     // AUTENTICACIí“N Y TOKEN
     // ============================================================
@@ -841,6 +864,7 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
+        const logoDataUrl = await cargarLogoPDF();
         const COLOR_AZUL = [15, 76, 92];
         const COLOR_VERDE = [15, 118, 110];
         const COLOR_ROJO = [220, 38, 38];
@@ -865,7 +889,7 @@
         doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE); doc.setLineWidth(0.35);
         doc.roundedRect(margenX, y, anchoUtil, 25, 4, 4, 'FD');
 
-        try { doc.addImage(LOGO_BASE64, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {}
+        if (logoDataUrl) { try { doc.addImage(logoDataUrl, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {} }
 
         doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...COLOR_AZUL);
         doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, y + 10.5);
@@ -1095,8 +1119,16 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
 
+        const COLOR_AZUL = [15, 76, 92];
+        const COLOR_VERDE = [15, 118, 110];
+        const COLOR_ROJO = [220, 38, 38];
+        const COLOR_TEXTO = [30, 41, 59];
+        const COLOR_MUTED = [100, 116, 139];
+        const COLOR_BORDE = [203, 213, 225];
+        const COLOR_FONDO = [248, 250, 252];
+
         const margenX = 15;
-        const margenYSuperior = 35;
+        const margenYSuperior = 38;
         const pageWidth = 210;
 
         const logoImg = new Image();
@@ -1120,34 +1152,70 @@
         loadLogo.then((logoDataUrl) => {
 
             const header = function(data) {
+                // Card del header
+                doc.setFillColor(255, 255, 255);
+                doc.setDrawColor(...COLOR_BORDE);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(margenX, 8, pageWidth - margenX * 2, 25, 4, 4, 'FD');
+
+                // Logo
                 if (logoDataUrl) {
-                    doc.addImage(logoDataUrl, 'PNG', margenX, 8, 35, 18);
+                    try { doc.addImage(logoDataUrl, 'PNG', margenX + 4, 11, 22, 19); } catch (e) {}
                 }
-                doc.setFontSize(14);
-                doc.setTextColor(0, 0, 0);
+
+                // Título izquierda (azul) + tagline (verde)
+                doc.setFontSize(13.5);
                 doc.setFont('helvetica', 'bold');
-                doc.text('INTEGRACIí“N TECNOLí“GICA', pageWidth - margenX - 5, 15, { align: 'right' });
+                doc.setTextColor(...COLOR_AZUL);
+                doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, 18.5);
 
-                doc.setFontSize(11);
-                doc.setFont('helvetica', 'normal');
-                doc.text('REPORTE GENERAL DE COBRANZAS', pageWidth - margenX - 5, 22, { align: 'right' });
+                doc.setFontSize(7.5);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(...COLOR_VERDE);
+                doc.text("TECNOLOGÍA A TU ALCANCE, PASO A PASO.", margenX + 29, 24.5);
 
-                doc.setFontSize(9);
-                doc.setTextColor(80);
-                doc.text(`Periodo: ${periodo}`, pageWidth - margenX - 5, 29, { align: 'right' });
-                doc.text(`Emisión: ${fechaEmision}`, pageWidth - margenX - 5, 34, { align: 'right' });
+                // Título derecha (rojo)
+                const xDerecha = pageWidth - margenX - 4;
+                doc.setFontSize(12);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(...COLOR_ROJO);
+                doc.text("REPORTE GENERAL", xDerecha, 17, { align: "right" });
+                doc.text("DE COBRANZAS", xDerecha, 22, { align: "right" });
 
-                doc.setDrawColor(0);
-                doc.line(margenX, 37, pageWidth - margenX, 37);
+                // Chip con borde rojo (periodo + emisión)
+                doc.setFillColor(254, 242, 242);
+                doc.setDrawColor(252, 165, 165);
+                doc.roundedRect(xDerecha - 55, 24.5, 55, 6.5, 3, 3, 'FD');
+                doc.setFontSize(7);
+                doc.setTextColor(...COLOR_ROJO);
+                doc.text(`Periodo: ${periodo}`, xDerecha - 27.5, 27.5, { align: "center" });
+                doc.text(`Emisión: ${fechaEmision}`, xDerecha - 27.5, 30, { align: "center" });
             };
 
             const footer = function(data) {
-                const totalPages = data.totalPages;
-                const currentPage = data.pageNumber;
-                doc.setFontSize(8);
-                doc.setTextColor(100);
-                doc.text(`Página ${currentPage} de ${totalPages}`, pageWidth - margenX - 20, doc.internal.pageSize.height - 10);
-                doc.text('INTEGRACIí“N TECNOLí“GICA - Teléfono: +591 71414917 - 70868212', margenX, doc.internal.pageSize.height - 10);
+                const pageHeight = doc.internal.pageSize.height;
+                const footerY = pageHeight - 20;
+
+                // Card del footer
+                doc.setFillColor(...COLOR_FONDO);
+                doc.setDrawColor(...COLOR_BORDE);
+                doc.roundedRect(margenX, footerY, pageWidth - margenX * 2, 12, 3, 3, 'FD');
+
+                doc.setFontSize(7.5);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(...COLOR_TEXTO);
+                doc.text("Tel.: 70862112 Lic. Mauricio Ribera  |  Tel.: 71414917 Lic. Rene Moreira", pageWidth / 2, footerY + 5, { align: "center" });
+
+                doc.setFont('helvetica', 'bolditalic');
+                doc.setTextColor(...COLOR_VERDE);
+                doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", pageWidth / 2, footerY + 9.5, { align: "center" });
+
+                // Página (calcular totalPages)
+                const totalPages = doc.internal.getNumberOfPages();
+                doc.setFontSize(7);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(...COLOR_MUTED);
+                doc.text(`Página ${data.pageNumber} de ${totalPages}`, pageWidth - margenX, pageHeight - 3);
             };
 
             const tableRows = reporteFiltrados.map((item, index) => {
@@ -1172,8 +1240,8 @@
             doc.autoTable({
                 head: [['#', 'Recibo', 'Cliente', 'CI', 'Fecha', 'Mes', 'Estado', 'Monto (Bs.)']],
                 body: tableRows,
-                startY: margenYSuperior + 5,
-                margin: { top: margenYSuperior, bottom: 15, left: margenX, right: margenX },
+                startY: margenYSuperior,
+                margin: { top: margenYSuperior, bottom: 25, left: margenX, right: margenX },
                 tableWidth: 'auto',
                 styles: { fontSize: 8, cellPadding: 1, lineColor: [0, 0, 0], lineWidth: 0.1 },
                 headStyles: { fillColor: [15, 76, 92], textColor: [255, 255, 255], fontSize: 8, fontStyle: 'bold' },
@@ -1345,6 +1413,7 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
+        const logoDataUrl = await cargarLogoPDF();
         // Paleta corporativa
         const COLOR_AZUL  = [15, 76, 92];
         const COLOR_VERDE = [15, 118, 110];
@@ -1379,7 +1448,7 @@
         doc.setLineWidth(0.35);
         doc.roundedRect(margenX, y, anchoUtil, altoHeader, 4, 4, 'FD');
 
-        try { doc.addImage('/img/logo.png', 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {}
+        if (logoDataUrl) { try { doc.addImage(logoDataUrl, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {} }
 
         doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...COLOR_AZUL);
         doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, y + 10.5);
@@ -1669,6 +1738,7 @@
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a5' });
 
+    const logoDataUrl = await cargarLogoPDF();
     const COLOR_AZUL = [15, 76, 92];
     const COLOR_VERDE = [15, 118, 110];
     const COLOR_ROJO = [220, 38, 38];
@@ -1687,7 +1757,7 @@
     doc.setLineWidth(0.35);
     doc.roundedRect(margenX, y, anchoUtil, 25, 4, 4, 'FD');
 
-    try { doc.addImage(LOGO_BASE64, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {}
+    if (logoDataUrl) { try { doc.addImage(logoDataUrl, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {} }
 
     doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...COLOR_AZUL);
     doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, y + 10.5);
@@ -1707,78 +1777,78 @@
     doc.text(textoCorr, xDerecha - 22.5, y + 20.3, { align: "center" });
 
     // 2. BLOQUE TOTAL PAGADO
-    y += 30;
+    y += 26;
     doc.setFillColor(...COLOR_VERDE);
-    doc.roundedRect(margenX, y, anchoUtil, 18, 4, 4, 'F');
+    doc.roundedRect(margenX, y, anchoUtil, 14, 4, 4, 'F');
     
     doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
-    doc.text("TOTAL PAGADO", margenX + 5, y + 6);
+    doc.text("TOTAL PAGADO", margenX + 5, y + 4);
     doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(255, 255, 255);
-    doc.text((item.cuota || '0') + ' Bs.', margenX + 5, y + 15.5);
+    doc.text((item.cuota || '0') + ' Bs.', margenX + 5, y + 12);
 
     doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(220, 252, 231);
-    doc.text("Estado:", xDerecha - 40, y + 6);
+    doc.text("Estado:", xDerecha - 40, y + 5);
     doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
-    doc.text(item.estadoCuota || '-', xDerecha - 40, y + 13);
+    doc.text(item.estadoCuota || '-', xDerecha - 40, y + 11);
 
     // 3. DATOS DEL CLIENTE
-    y += 23;
+    y += 19;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
-    doc.roundedRect(margenX, y, anchoUtil, 26, 3, 3, 'FD');
+    doc.roundedRect(margenX, y, anchoUtil, 22, 3, 3, 'FD');
 
     doc.setFontSize(8); doc.setTextColor(...COLOR_TEXTO); doc.setFont("helvetica", "bold");
-    doc.text("CLIENTE:", margenX + 4, y + 6);
-    doc.text("C.I.:", margenX + 4, y + 13);
-    doc.text("DIRECCIÓN:", margenX + 4, y + 20);
+    doc.text("CLIENTE:", margenX + 4, y + 5);
+    doc.text("C.I.:", margenX + 4, y + 11);
+    doc.text("DIRECCIÓN:", margenX + 4, y + 17);
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.cliente || '-', margenX + 18, y + 6);
-    doc.text(item.ci || '-', margenX + 18, y + 13);
-    doc.text(item.direccion || '-', margenX + 22, y + 20);
+    doc.text(item.cliente || '-', margenX + 18, y + 5);
+    doc.text(item.ci || '-', margenX + 18, y + 11);
+    doc.text(item.direccion || '-', margenX + 22, y + 17);
 
     doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-    doc.text("EQUIPO:", margenX + 65, y + 6);
-    doc.text("MARCA / MODELO:", margenX + 65, y + 13);
-    doc.text("IMEI / SERIE:", margenX + 65, y + 20);
+    doc.text("EQUIPO:", margenX + 65, y + 5);
+    doc.text("MARCA / MODELO:", margenX + 65, y + 11);
+    doc.text("IMEI / SERIE:", margenX + 65, y + 17);
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
-    doc.text(item.equipo || '-', margenX + 88, y + 6);
-    doc.text(item.marcaModelo || '-', margenX + 100, y + 13);
-    doc.text(item.imei || '-', margenX + 88, y + 20);
+    doc.text(item.equipo || '-', margenX + 88, y + 5);
+    doc.text(item.marcaModelo || '-', margenX + 100, y + 11);
+    doc.text(item.imei || '-', margenX + 88, y + 17);
 
     // 4. DETALLES DEL PAGO
-    y += 31;
+    y += 27;
     doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
-    doc.roundedRect(margenX, y, anchoUtil, 40, 3, 3, 'FD');
+    doc.roundedRect(margenX, y, anchoUtil, 30, 3, 3, 'FD');
 
     doc.setFontSize(8); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-    doc.text("Mes afectado:", margenX + 5, y + 8);
-    doc.text("Estado / Cuota:", margenX + 5, y + 16);
-    doc.text("Monto literal:", margenX + 5, y + 24);
-    doc.text("Observaciones:", margenX + 5, y + 32);
+    doc.text("Mes afectado:", margenX + 5, y + 6);
+    doc.text("Estado / Cuota:", margenX + 5, y + 12);
+    doc.text("Monto literal:", margenX + 5, y + 18);
+    doc.text("Observaciones:", margenX + 5, y + 24);
 
     doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_AZUL);
-    doc.text(item.mes || '-', margenX + 30, y + 8);
-    doc.text(item.estadoCuota || '-', margenX + 30, y + 16);
+    doc.text(item.mes || '-', margenX + 30, y + 6);
+    doc.text(item.estadoCuota || '-', margenX + 30, y + 12);
     
     doc.setFont("helvetica", "normal"); doc.setFontSize(7);
-    doc.text(item.montoLiteral || '-', margenX + 30, y + 24);
-    doc.text(item.observaciones || '-', margenX + 30, y + 32);
+    doc.text(item.montoLiteral || '-', margenX + 30, y + 18);
+    doc.text(item.observaciones || '-', margenX + 30, y + 24);
 
     // 5. RESUMEN + QR
-    y += 48;
+    y += 40;
     doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_AZUL);
     doc.text("RESUMEN DE ESTADO DE CUENTA", margenX, y);
 
     y += 4;
     const anchoResumen = 88;
     doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
-    doc.roundedRect(margenX, y, anchoResumen, 30, 3, 3, 'FD');
+    doc.roundedRect(margenX, y, anchoResumen, 22, 3, 3, 'FD');
     
     const mitadResumen = anchoResumen / 2;
     doc.setDrawColor(226, 232, 240);
-    doc.line(margenX + mitadResumen, y, margenX + mitadResumen, y + 30);
-    doc.line(margenX, y + 15, margenX + anchoResumen, y + 15);
+    doc.line(margenX + mitadResumen, y, margenX + mitadResumen, y + 22);
+    doc.line(margenX, y + 11, margenX + anchoResumen, y + 11);
 
     const cuotasPagadas = (document.getElementById('resumen_cuotas_pagadas') || {}).textContent || '-';
     const totalPagado = (document.getElementById('resumen_total_pagado') || {}).textContent || '-';
@@ -1786,23 +1856,23 @@
     const proximaCuota = (document.getElementById('resumen_proxima_cuota') || {}).textContent || '-';
 
     doc.setFontSize(7); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_MUTED);
-    doc.text("CUOTAS PAGADAS", margenX + 4, y + 5);
-    doc.text("TOTAL PAGADO", margenX + mitadResumen + 4, y + 5);
-    doc.text("SALDO PENDIENTE", margenX + 4, y + 20);
-    doc.text("PRÓXIMA CUOTA", margenX + mitadResumen + 4, y + 20);
+    doc.text("CUOTAS PAGADAS", margenX + 4, y + 4);
+    doc.text("TOTAL PAGADO", margenX + mitadResumen + 4, y + 4);
+    doc.text("SALDO PENDIENTE", margenX + 4, y + 15);
+    doc.text("PRÓXIMA CUOTA", margenX + mitadResumen + 4, y + 15);
 
     doc.setFontSize(10); doc.setTextColor(...COLOR_VERDE);
-    doc.text(cuotasPagadas, margenX + 4, y + 12);
+    doc.text(cuotasPagadas, margenX + 4, y + 9);
     doc.setTextColor(...COLOR_AZUL);
-    doc.text(totalPagado, margenX + mitadResumen + 4, y + 12);
+    doc.text(totalPagado, margenX + mitadResumen + 4, y + 9);
     doc.setTextColor(...COLOR_ROJO);
-    doc.text(saldoPendiente, margenX + 4, y + 27);
+    doc.text(saldoPendiente, margenX + 4, y + 20);
     doc.setTextColor(...COLOR_TEXTO);
-    doc.text(proximaCuota, margenX + mitadResumen + 4, y + 27);
+    doc.text(proximaCuota, margenX + mitadResumen + 4, y + 20);
 
         // QR
         const qrX = margenX + anchoResumen + 5;
-        const qrSize = 30;
+        const qrSize = 22;
         try {
             const qrContainer = document.createElement('div');
             new QRCode(qrContainer, {
@@ -1821,32 +1891,32 @@
         } catch(e) { console.warn("Error QR:", e); }
 
         // 6. FECHA
-        y += 35;
+        y += 26;
         doc.setFontSize(7); doc.setFont("helvetica", "normal"); doc.setTextColor(...COLOR_MUTED);
         doc.text("Fecha y hora: " + new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' }), margenX, y);
 
         // 7. FIRMAS
-        y = 170;
+        y = Math.max(y + 4, 170);
         doc.setFillColor(255, 255, 255); doc.setDrawColor(...COLOR_BORDE);
-        doc.roundedRect(margenX, y, anchoUtil, 20, 3, 3, 'FD');
+        doc.roundedRect(margenX, y, anchoUtil, 18, 3, 3, 'FD');
         doc.setDrawColor(...COLOR_TEXTO); doc.setLineWidth(0.35);
-        doc.line(margenX + 15, y + 10, margenX + 50, y + 10);
-        doc.line(margenX + 75, y + 10, margenX + 110, y + 10);
+        doc.line(margenX + 15, y + 9, margenX + 50, y + 9);
+        doc.line(margenX + 75, y + 9, margenX + 110, y + 9);
 
         doc.setFontSize(8); doc.setFont("helvetica", "bolditalic"); doc.setTextColor(...COLOR_TEXTO);
-        doc.text("Elaborado / Entregado", margenX + 32.5, y + 15, { align: "center" });
-        doc.text("Cliente / Aceptación", margenX + 92.5, y + 15, { align: "center" });
+        doc.text("Elaborado / Entregado", margenX + 32.5, y + 13, { align: "center" });
+        doc.text("Cliente / Aceptación", margenX + 92.5, y + 13, { align: "center" });
 
         // 8. PIE
-        y += 25;
+        y += 22;
         doc.setFillColor(...COLOR_FONDO); doc.setDrawColor(...COLOR_BORDE);
         doc.roundedRect(margenX, y, anchoUtil, 12, 3, 3, 'FD');
         
         doc.setFontSize(6); doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);
-        doc.text("Tel.: 70862112 Lic. Mauricio Ribera  |  Tel.: 71414917 Lic. Rene Moreira", margenX + (anchoUtil / 2), y + 5, { align: "center" });
+        doc.text("Tel.: 70862112 Lic. Mauricio Ribera  |  Tel.: 71414917 Lic. Rene Moreira", margenX + (anchoUtil / 2), y + 4, { align: "center" });
         
         doc.setFont("helvetica", "bolditalic"); doc.setTextColor(...COLOR_VERDE);
-        doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", margenX + (anchoUtil / 2), y + 9.5, { align: "center" });
+        doc.text("En Integración Tecnológica, valoramos que nos permitas acompañarte en tu crecimiento", margenX + (anchoUtil / 2), y + 8, { align: "center" });
 
         doc.save(`Recibo_${item.num_recibo || '000'}_${item.cliente.replace(/\s+/g, '_')}.pdf`);
     }
@@ -2261,7 +2331,7 @@ function calcularProforma() {
 }
 
 // GENERAR PDF PROFORMA GLOBAL
-function generarPDFProformaGlobal() {
+async function generarPDFProformaGlobal() {
     const modeloId = document.getElementById('prof_modelo').value;
     if (!modeloId) return alert("Por favor, selecciona un modelo del catálogo.");
 
@@ -2271,6 +2341,7 @@ function generarPDFProformaGlobal() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
+    const logoDataUrl = await cargarLogoPDF();
     // Colores corporativos
     const COLOR_AZUL = [15, 76, 92];
     const COLOR_VERDE = [15, 118, 110];
@@ -2325,7 +2396,7 @@ function generarPDFProformaGlobal() {
     doc.setLineWidth(0.35);
     doc.roundedRect(margenX, y, anchoUtil, altoHeader, 4, 4, 'FD');
 
-    try { doc.addImage('/img/logo.png', 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {}
+    if (logoDataUrl) { try { doc.addImage(logoDataUrl, 'PNG', margenX + 4, y + 3, 22, 19); } catch (e) {} }
 
     doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...COLOR_AZUL);
     doc.text("INTEGRACIÓN TECNOLÓGICA", margenX + 29, y + 10.5);
