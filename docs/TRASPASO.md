@@ -584,3 +584,107 @@ Los 5/5 PDFs activos tienen formato profesional uniforme.
 ### Pendiente
 - Commit único (layout + logo) + push + deploy
 - Prueba funcional en producción
+
+## Actualización 2026-12-16 — FIX COMPLETO PDFs (5/5 profesionales + Reporte rediseñado) ✅
+
+### Fixes aplicados en esta sesión de mejoras PDF
+
+#### Fix 1: Layout Comprobante (A5 compactado)
+- Backup: public/js/app.js.pre-fix-receipt-layout-2026-12-15T23-55-27.bak
+- 24 cambios quirúrgicos (alturas cards + spacing + QR 30→22mm)
+- Firmas dinámicas: `Math.max(y + 4, 170)` (era `y = 170` fijo)
+- Bug resuelto: firmas sobre resumen tapando SALDO PENDIENTE y PRÓXIMA CUOTA
+
+#### Fix 2: Logo 5 PDFs via cargarLogoPDF()
+- Backup: public/js/app.js.pre-fix-logo-2026-12-16T00-23-12.bak
+- Helper global cargarLogoPDF() (Image+canvas+toDataURL con logoidn.png)
+- 4 funciones: await cargarLogoPDF() + logoDataUrl con guard
+- generarPDFProformaGlobal: sync → async
+- LOGO_BASE64 placeholder queda en código (sin uso)
+
+#### Fix 3: Líneas horizontales
+- 3 líneas corregidas (y1 = y2 en todas)
+- L1807 (divisoria resumen) + L1859/L1860 (firmas)
+
+#### Fix 4: Rediseño Reporte
+- Backup: public/js/app.js.pre-fix-reporte-2026-12-16T00-43-44.bak
+- Rediseño completo de `descargarReportePDF` (6056 chars)
+- Cambios:
+  * Header: card con roundedRect + logo + título azul + tagline verde + "REPORTE GENERAL DE COBRANZAS" rojo + chip rojo con periodo/emisión
+  * Footer: card con roundedRect + teléfonos + tagline verde
+  * Título en rojo (era negro)
+  * Tagline "TECNOLOGÍA A TU ALCANCE, PASO A PASO." agregado
+  * Chip rojo con borde para periodo/emisión
+  * Colores corporativos (AZUL, VERDE, ROJO, TEXTO, MUTED, BORDE, FONDO)
+  * margenYSuperior 35 → 38
+  * margin.bottom 15 → 25
+  * Mojibake corregido: INTEGRACIí“N → INTEGRACIÓN TECNOLÓGICA
+  * Fix totalPages: data.totalPages → doc.internal.getNumberOfPages()
+  * Fix "Página 1 de undefined" → "Página 1 de 1"
+- node -c: OK
+- 10/10 verificaciones post OK
+
+### Prueba funcional en local — 5/5 PDFs + Reporte rediseñado ✅
+
+| PDF | Logo | Formato | Estado |
+|---|---|---|---|
+| Comprobante de Pago | ✅ | A5 compacto + firmas + líneas horizontales | ✅ Confirmado (captura) |
+| Extracto de Pagos | ✅ | A4 + autoTable + total verde | ✅ Confirmado (captura) |
+| Comprobante de Retiro | ✅ | A5 + resumen + QR | ✅ Confirmado (captura) |
+| Proforma / Cotización | ✅ | A4 + autoTable + plan de pago | ✅ Confirmado (captura) |
+| Reporte General | ✅ | A4 rediseñado + card header/footer + sin mojibake | ⏳ Por confirmar (fix recién aplicado) |
+
+### Consistencia visual lograda en 5/5 PDFs
+- Header: card con roundedRect + logo + "INTEGRACIÓN TECNOLÓGICA" azul + tagline verde
+- Colores corporativos uniformes: azul [15,76,92], verde [15,118,110], rojo [220,38,38]
+- Footer: card con roundedRect + teléfonos + tagline verde
+- Firmas: líneas horizontales
+- Sin mojibake
+- 0 errores en consola
+- node -c: OK
+
+### Próximos pasos
+- Prueba funcional del Reporte en local
+- Commit único (4 fixes: layout + logo + líneas + Reporte)
+- Push a origin/main
+- Render auto-deploy
+- Prueba funcional en producción (5/5 PDFs)
+- Cierre de sesión
+
+### Pendientes anteriores (P4, baja prioridad)
+- Mover .bak a _backups/ (después de ≥ 1 día de estabilidad)
+- CDN sin defer (L14-18, L930) — cosmético
+- autoTable warning 0.9 units — cosmético
+- Helpers compartidos PDF (idea usuario, opcional)
+
+## Actualización 2026-12-16 — VERIFICACIÓN EN PRODUCCIÓN ✅
+
+### Deploy en Render
+- Commit 403fc5c deployado en producción
+- URL: https://sistema-cobranzas-gy7v.onrender.com
+- App carga sin errores rojos
+
+### 5/5 PDFs verificados en producción
+- Comprobante de Pago: logo + A5 compacto + firmas + líneas horizontales ✅
+- Extracto de Pagos: logo + A4 autoTable + total verde ✅
+- Comprobante de Retiro: logo + A5 resumen + QR ✅
+- Proforma: logo + A4 autoTable + plan de pago ✅
+- Reporte General: logo + A4 rediseñado + header card + footer card + sin mojibake ✅
+
+### Warning preexistente
+- `Of the table content, 0.9 units width could not fit page` (jspdf.plugin.autotable)
+- Es cosmético (warning amarillo, no error rojo)
+- Preexistente (no lo introdujo ninguno de los 4 fixes)
+- No afecta generación ni visual del PDF
+- Decisión: dejar como está (cosmético) o reducir cellWidth 40→39 (fix opcional)
+
+### Estado final de la sesión de mejoras PDF
+✅ 5/5 PDFs profesionales y uniformes en producción
+✅ 4 fixes aplicados + pusheados + deployados
+✅ 0 errores reales
+
+### Pendientes P4 (baja prioridad)
+- Mover .bak a _backups/ (después de ≥ 1 día de estabilidad)
+- CDN sin defer (L14-18, L930) — cosmético
+- autoTable warning 0.9 units — cosmético (opcional)
+- Helpers compartidos PDF (opcional)
