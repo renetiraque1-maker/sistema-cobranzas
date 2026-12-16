@@ -544,3 +544,43 @@ Los 5/5 PDFs activos tienen formato profesional uniforme.
 - autoTable warning 0.9 units — cosmético
 - Prueba funcional completa (login, cliente, catálogo, deudores, editar) — opcional
 - Helpers compartidos PDF (idea usuario, opcional)
+
+## Actualización 2026-12-16 — FIX LAYOUT COMPROBANTE + FIX LOGO 5 PDFs ✅
+
+### Fix 1: Layout Comprobante (A5 compactado)
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-receipt-layout-2026-12-15T23-55-27.bak
+- 24 cambios quirúrgicos (reducciones de alturas de cards, spacing, QR)
+- Firmas dinámicas: `y = Math.max(y + 4, 170)` (reemplaza y = 170 fijo)
+- Bug resuelto: firmas se superponían con el bloque resumen
+- Resultado: y_max ≈ 202mm (cabe en A5 con 8mm margen)
+- node -c: OK
+- Prueba funcional local: ✅ OK (firmas debajo del resumen, SALDO PENDIENTE y PRÓXIMA CUOTA visibles)
+
+### Fix 2: Logo en 5 PDFs via cargarLogoPDF()
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-logo-2026-12-16T00-23-12.bak
+- Contexto: `LOGO_BASE64` era placeholder 47 chars (nunca se llenó desde commit 4e0f877)
+- Contexto: `descargarReportePDF` usaba `loadLogo` (funcional con logoidn.png)
+- Contexto: `generarPDFRetiro` y `generarPDFProformaGlobal` usaban `/img/logo.png` (path string, no funciona en jsPDF)
+- Fix:
+  * Helper global `cargarLogoPDF()` insertado después de `LOGO_BASE64` placeholder
+  * 4 funciones ahora hacen `await cargarLogoPDF()` al inicio
+  * `generarPDFProformaGlobal`: sync → async
+  * 4 usos de `doc.addImage(...)` cambiados a `logoDataUrl` con guard `if (logoDataUrl)`
+  * `LOGO_BASE64` placeholder se queda en el código (sin uso, no rompe nada)
+- node -c: OK
+- Verificación post: 5 usos de `doc.addImage(logoDataUrl)` (4 nuevos + 1 del Reporte original)
+
+### Bug raíz del logo faltante
+- `LOGO_BASE64` era placeholder `"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."`
+- Try/catch silenciaba el error de `doc.addImage` → no se veía el logo en Comp./Extracto
+- `doc.addImage('/img/logo.png', ...)` falla en jsPDF (no acepta path string) → Retiro/Proforma sin logo
+- Solo Reporte funcionaba (usa Image+canvas+toDataURL con logoidn.png)
+
+### Prueba funcional (usuario)
+- [pendiente: 5 PDFs con logo en local + producción]
+
+### Pendiente
+- Commit único (layout + logo) + push + deploy
+- Prueba funcional en producción
