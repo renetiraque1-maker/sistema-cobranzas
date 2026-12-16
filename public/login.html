@@ -54,7 +54,16 @@
 
     (async function checkSession() {
       const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) window.location.href = '/';
+      if (!session) return;
+      try {
+        const res = await fetch('/perfil', { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (res.ok) {
+          const perfil = await res.json();
+          window.location.href = perfil.role === 'VENTAS' ? '/ventas.html' : '/';
+          return;
+        }
+      } catch (e) {}
+      window.location.href = '/';
     })();
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -78,7 +87,7 @@
         const perfil = await res.json();
         localStorage.setItem('userRole', perfil.role);
         localStorage.setItem('userEmail', perfil.email);
-        window.location.href = '/';
+        window.location.href = perfil.role === 'VENTAS' ? '/ventas.html' : '/';
       } catch (err) {
         console.error(err);
         errorMsg.textContent = 'Error de conexión.';

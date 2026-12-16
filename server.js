@@ -69,6 +69,10 @@ const adminLimiter = rateLimit({
 app.use('/admin/', adminLimiter);
 app.use(generalLimiter);
 
+// --- Módulo Ventas (Opción B) ---
+const createVentasRouter = require('./routes/ventas');
+app.use('/api/ventas', createVentasRouter({ authenticate, authorize }));
+
 // ---------- AUTH ----------
 async function authenticate(req, res, next) {
     const authHeader = req.headers.authorization;

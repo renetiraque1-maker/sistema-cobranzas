@@ -45,6 +45,9 @@
     function getUserRole() {
         return localStorage.getItem('userRole') || '';
     }
+    if (getUserRole() === 'VENTAS') {
+        window.location.replace('/ventas.html');
+    }
 
     document.getElementById('userEmail').textContent = getUserEmail();
     const role = getUserRole();
@@ -79,6 +82,10 @@
         const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
         if (sessionError || !session) {
             window.location.href = '/login.html';
+            return;
+        }
+        if (getUserRole() === 'VENTAS') {
+            window.location.replace('/ventas.html');
             return;
         }
         try {
