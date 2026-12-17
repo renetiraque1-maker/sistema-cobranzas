@@ -3,54 +3,216 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Modulo de Ventas</title>
+  <title>MotoVentas — Repuestos y Lubricantes</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; background: linear-gradient(135deg, #0f4c5c 0%, #1a6b7a 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
-    .card { background: white; border-radius: 20px; padding: 30px 25px; width: 100%; max-width: 500px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: fadeIn 0.5s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-    h1 { color: #0f4c5c; font-size: 22px; font-weight: 600; margin-bottom: 16px; text-align: center; }
-    h1 i { color: #2a9d8f; }
-    p { color: #334155; font-size: 14px; line-height: 1.6; margin-bottom: 10px; }
-    strong { color: #0f4c5c; }
-    .status { margin-top: 16px; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
-    .status.ok { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
-    .status.err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .status.info { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-    .actions { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
-    .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 14px; }
-    .btn-primary { background: #0f4c5c; color: white; }
-    .btn-primary:hover { background: #0a3641; }
-  </style>
+  <link rel="stylesheet" href="css/ventas.css" />
 </head>
 <body>
 
-  <div id="loadingView" class="card">
-    <h1><i class="fas fa-shopping-cart"></i> Modulo de Ventas</h1>
-    <p>Cargando...</p>
+  <!-- Loading / Denied -->
+  <div id="loadingView" style="padding:40px;text-align:center;">
+    <h2 style="color:#0f4c5c;">Cargando módulo de ventas...</h2>
   </div>
 
-  <div id="deniedView" class="card" style="display:none;">
-    <h1><i class="fas fa-ban"></i> Acceso denegado</h1>
-    <p>Tu rol (<strong id="deniedRole">?</strong>) no tiene acceso al modulo de ventas.</p>
-    <p>Si crees que es un error, contacta al administrador.</p>
-    <div class="actions">
-      <a href="/" class="btn btn-primary">Ir a cobranzas</a>
-    </div>
+  <div id="deniedView" class="hidden" style="padding:40px;text-align:center;">
+    <h2 style="color:#e76f51;">Acceso denegado</h2>
+    <p>Tu rol (<strong id="deniedRole">?</strong>) no tiene acceso al módulo de ventas.</p>
+    <p style="margin-top:12px;"><a href="/" class="btn btn-azul">Ir a cobranzas</a></p>
   </div>
 
-  <div id="welcomeView" class="card" style="display:none;">
-    <h1><i class="fas fa-shopping-cart"></i> Modulo de Ventas</h1>
-    <p>Bienvenido, <strong id="userWelcome">-</strong></p>
-    <p>Rol: <strong id="userRole">-</strong></p>
-    <div id="statusMsg" class="status info">Verificando conexion con el servidor...</div>
-    <div class="actions">
-      <a href="/" class="btn btn-primary" id="backLink" style="display:none;">Ir a cobranzas</a>
-    </div>
+  <!-- APP -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <i class="fas fa-motorcycle"></i>
+        <span>MotoVentas — Repuestos y Lubricantes</span>
+      </div>
+      <div class="user-info">
+        <i class="fas fa-user-circle"></i>
+        <span id="userEmail">-</span>
+        <span class="badge" id="userRole">-</span>
+        <button class="btn-salir" onclick="window.ventasLogout()"><i class="fas fa-sign-out-alt"></i> Salir</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="pos"><i class="fas fa-cash-register"></i> Punto de Venta</button>
+      <button class="tab-btn" data-tab="historial"><i class="fas fa-receipt"></i> Historial</button>
+      <button class="tab-btn" data-tab="inventario"><i class="fas fa-boxes"></i> Inventario</button>
+      <button class="tab-btn" data-tab="reportes"><i class="fas fa-chart-bar"></i> Reportes</button>
+    </nav>
+
+    <main class="container">
+
+      <!-- TAB POS -->
+      <section id="tab-pos">
+        <div class="pos-grid">
+          <div>
+            <div class="card">
+              <h2><i class="fas fa-search"></i> Catálogo</h2>
+              <div class="search-bar">
+                <input type="text" id="posSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasBuscarProductos()" />
+              </div>
+              <div class="cat-filters" id="posCatFilters">
+                <button class="cat-btn active" data-cat="">Todas</button>
+                <button class="cat-btn" data-cat="REPUESTOS">Repuestos</button>
+                <button class="cat-btn" data-cat="LUBRICANTES">Lubricantes</button>
+                <button class="cat-btn" data-cat="LLANTAS">Llantas</button>
+                <button class="cat-btn" data-cat="ACCESORIOS">Accesorios</button>
+                <button class="cat-btn" data-cat="OTROS">Otros</button>
+              </div>
+              <div id="posProductsList" class="prod-list"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <h2><i class="fas fa-shopping-cart"></i> Venta actual</h2>
+              <div class="table-wrap">
+                <table class="cart-table">
+                  <thead>
+                    <tr><th>Producto</th><th>Cant</th><th>Precio</th><th>Sub</th><th></th></tr>
+                  </thead>
+                  <tbody id="cartBody"></tbody>
+                </table>
+              </div>
+              <div class="total-box">
+                <span>TOTAL</span>
+                <span id="cartTotal">Bs. 0.00</span>
+              </div>
+
+              <div class="form-group">
+                <label>Cliente *</label>
+                <input type="text" id="posClienteNombre" placeholder="Nombre del cliente" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>CI</label>
+                  <input type="text" id="posClienteCi" placeholder="C.I." />
+                </div>
+                <div class="form-group">
+                  <label>Teléfono</label>
+                  <input type="text" id="posClienteTel" placeholder="Teléfono" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Notas</label>
+                <input type="text" id="posNotas" placeholder="Observaciones opcionales" />
+              </div>
+
+              <button class="btn btn-primary btn-full" id="btnConfirmarVenta" onclick="window.ventasConfirmar()">
+                <i class="fas fa-check-circle"></i> Confirmar Venta
+              </button>
+              <button class="btn btn-rojo btn-full" style="margin-top:8px;" onclick="window.ventasLimpiarCarrito()">
+                <i class="fas fa-trash"></i> Limpiar carrito
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB HISTORIAL -->
+      <section id="tab-historial" class="hidden">
+        <div class="card">
+          <h2><i class="fas fa-filter"></i> Filtros</h2>
+          <div class="form-row">
+            <div class="form-group"><label>Buscar (N° / cliente / CI)</label><input type="text" id="histQ" /></div>
+            <div class="form-group"><label>Estado</label>
+              <select id="histEstado">
+                <option value="">Todas</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="pagada">Pagada</option>
+                <option value="anulada">Anulada</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Desde</label><input type="date" id="histDesde" /></div>
+            <div class="form-group"><label>Hasta</label><input type="date" id="histHasta" /></div>
+          </div>
+          <button class="btn btn-azul" onclick="window.ventasCargarHistorial()"><i class="fas fa-search"></i> Filtrar</button>
+        </div>
+
+        <div class="card">
+          <h2><i class="fas fa-list"></i> Ventas</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>N° Venta</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr>
+              </thead>
+              <tbody id="histBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB INVENTARIO -->
+      <section id="tab-inventario" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <h2 style="margin:0;"><i class="fas fa-boxes"></i> Inventario de Productos</h2>
+            <button id="btnNuevoProd" class="btn btn-primary hidden" onclick="window.ventasAbrirModalProducto()">
+              <i class="fas fa-plus"></i> Nuevo Producto
+            </button>
+          </div>
+          <div class="search-bar" style="margin-top:12px;">
+            <input type="text" id="invSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasCargarInventario()" />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Mín.</th><th>Activo</th><th>Acciones</th></tr>
+              </thead>
+              <tbody id="invBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB REPORTES -->
+      <section id="tab-reportes" class="hidden">
+        <div class="card">
+          <h2><i class="fas fa-calendar"></i> Rango de fechas</h2>
+          <div class="form-row">
+            <div class="form-group"><label>Desde</label><input type="date" id="repDesde" /></div>
+            <div class="form-group"><label>Hasta</label><input type="date" id="repHasta" /></div>
+          </div>
+          <button class="btn btn-azul" onclick="window.ventasCargarReportes()"><i class="fas fa-sync-alt"></i> Actualizar</button>
+        </div>
+
+        <div id="repStats" class="stats-grid"></div>
+
+        <div class="card">
+          <h2><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> Stock bajo</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Mínimo</th></tr></thead>
+              <tbody id="repStockBajo"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><i class="fas fa-trophy" style="color:#d97706;"></i> Top productos vendidos</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Producto</th><th>Cantidad</th><th>Total vendido</th></tr></thead>
+              <tbody id="repTop"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modal genérico -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal" id="modalContent"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="js/ventas.js"></script>
 </body>
 </html>
