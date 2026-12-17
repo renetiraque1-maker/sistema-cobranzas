@@ -650,6 +650,8 @@
       $('userRole').textContent = role;
       if (role === 'SUPER_USUARIO') {
         $('btnNuevoProd').classList.remove('hidden');
+        const btnIr = $('btnIrCobranzas');
+        if (btnIr) btnIr.style.display = 'inline-block';
       }
 
       initTabs();

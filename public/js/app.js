@@ -60,6 +60,18 @@
             document.getElementById('btnEditar').style.display = 'inline-flex';
             document.getElementById('btnGestionarUsuarios').style.display = 'inline-flex';
             document.getElementById('btnCatalogo').style.display = 'inline-flex';
+            if (!document.getElementById('btnVentas')) {
+                const btnCatRef = document.getElementById('btnCatalogo');
+                if (btnCatRef && btnCatRef.parentNode) {
+                    const btnVentas = document.createElement('button');
+                    btnVentas.id = 'btnVentas';
+                    btnVentas.className = btnCatRef.className;
+                    btnVentas.innerHTML = '<i class="fas fa-shopping-cart"></i> Ventas';
+                    btnVentas.style.display = 'inline-flex';
+                    btnVentas.addEventListener('click', function () { window.location.href = '/ventas.html'; });
+                    btnCatRef.parentNode.insertBefore(btnVentas, btnCatRef.nextSibling);
+                }
+            }
         } else {
             document.getElementById('btnCapital').style.display = 'none';
             document.getElementById('btnNuevoCliente').style.display = 'none';
