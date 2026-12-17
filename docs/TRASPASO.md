@@ -1,4 +1,4 @@
-﻿# TRASPASO — sistema-cobranzas
+# TRASPASO — sistema-cobranzas
 
 ## Info general
 - Ruta: D:\sistema-cobranzas
@@ -712,3 +712,66 @@ Los 5/5 PDFs activos tienen formato profesional uniforme.
 ### Próximo objetivo de la sesión: MEJORAR WHATSAPP
 - Analizar flujo actual de WhatsApp (botón verde en historial de pagos)
 - Identificar mejoras posibles (mensajes, PDFs adjuntos, etc.)
+
+## Actualización 2026-12-16 — MÓDULO DE VENTAS (OPCIÓN B) IMPLEMENTADO ✅
+
+### Resumen
+Módulo independiente de Punto de Venta para moto-repuestos, lubricantes y llantas,
+conviviendo en el mismo repo/deploy/DB (Supabase) que cobranzas, aislado a nivel de código y permisos.
+
+### Roles (profiles.role)
+- `SUPER_USUARIO` → Cobranzas + Ventas + admin
+- `USUARIO` → solo Cobranzas (sin cambios)
+- `VENTAS` → solo Ventas (`/ventas.html` + `/api/ventas/*`). Redirect automático desde `/` y `/login`.
+
+Constraint migrado: `profiles_role_check` ahora incluye `VENTAS`.
+
+### Base de datos (Supabase, mismo proyecto `jzphjuzluogyciyzlkad`)
+Tablas nuevas (prefijo `v_`, RLS deny-all para anon/authenticated; backend usa service_role):
+- `v_productos` (id, nombre, descripcion, codigo_sku UNIQUE, categoria, marca, precio_venta, stock, stock_minimo, activo, created_at, updated_at, created_by)
+- `v_ventas` (id, numero_venta UNIQUE correlativo V-000001, fecha, cliente_nombre, cliente_ci, cliente_telefono, total, estado pendiente/pagada/anulada, motivo_anulacion, anulada_por, fecha_anulacion, notas, usuario_id, timestamps)
+- `v_venta_items` (id, venta_id CASCADE, producto_id, producto_nombre snapshot, cantidad, precio_unitario, subtotal)
+- `v_pagos_venta` (id, venta_id CASCADE, monto, fecha, metodo efectivo/transferencia/qr/otro, notas, usuario_id, created_at)
+
+RPCs atómicas (SECURITY DEFINER, EXECUTE solo service_role):
+- `v_crear_venta(p_cliente_nombre, p_cliente_ci, p_cliente_telefono, p_notas, p_items JSONB, p_usuario_id)` → lock `FOR UPDATE`, valida stock, inserta venta+items, descuenta stock, genera correlativo.
+- `v_anular_venta(p_venta_id, p_motivo, p_usuario_id)` → restaura stock, marca anulada.
+
+Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → anular → 10).
+
+### Backend
+- `routes/ventas.js` (nuevo): factory `createVentasRouter({ authenticate, authorize })`.
+- `server.js`: +4 líneas (require + `app.use('/api/ventas', createVentasRouter({ authenticate, authorize }))` tras `generalLimiter`). Backup: `server.js.pre-ventas-20261216-191810.bak`.
+- Endpoints:
+  - `GET /api/ventas/ping`
+  - `GET/POST /api/ventas/productos`, `PUT/DELETE /api/ventas/productos/:id` (POST/PUT/DELETE solo SUPER_USUARIO; DELETE = soft-delete activo=false)
+  - `GET /api/ventas/ventas`, `GET /api/ventas/ventas/:id`, `POST /api/ventas/ventas` (usa RPC), `POST /api/ventas/ventas/:id/anular` (RPC)
+  - `POST /api/ventas/ventas/:id/pagos` (valida saldo, auto-pasa a pagada)
+  - `GET /api/ventas/reportes/resumen`
+- `create-vendedor.js` (nuevo, sibling de create-superuser.js): crea usuario Auth + profile `role = VENTAS`.
+
+### Frontend
+- `public/ventas.html` (nuevo): POS con 4 pestañas (Punto de Venta, Historial, Inventario, Reportes). CDN jsPDF+autoTable+QRCode+supabase-js.
+- `public/css/ventas.css` (nuevo): estilos propios (no toca styles.css).
+- `public/js/ventas.js` (nuevo): bootstrap auth/rol, catálogo filtrable por categoría/búsqueda, carrito con validación de stock, confirmar venta vía RPC, PDF comprobante A5 con logo, historial, pagos parciales, anulación, inventario CRUD (SUPER), reportes.
+- `public/login.html`: redirect por rol (VENTAS → /ventas.html, resto → /). Backup: `public/login.html.pre-ventas-20261216-192407.bak`.
+- `public/js/app.js`: 2 guards `if (getUserRole() === 'VENTAS') location.replace('/ventas.html')` + botón dinámico `Ventas` solo para SUPER_USUARIO (junto a Catálogo). Backups: `app.js.pre-ventas-20261216-193327.bak`, `app.js.pre-botones-*.bak`.
+- `public/ventas.html` + `ventas.js`: botón `Cobranzas` visible solo para SUPER_USUARIO.
+
+### Commits en origin/main
+- `f5b266f` feat(ventas): fase 1-5 - tablas/RPC + router ping + create-vendedor + ventas.html/js + login redirect + app.js guard
+- `61eae98` feat(ventas): POS completo para moto-repuestos (productos, ventas, pagos, anulacion, reportes, PDF)
+- `7047e2f` feat(ventas): boton Ventas en cobranzas para SUPER_USUARIO + boton Cobranzas en ventas
+
+### Lo que NO se tocó (garantía)
+- `public/index.html`, `public/css/styles.css`, `db.js`, `create-superuser.js`: 0 bytes modificados.
+- Rutas existentes de cobranzas en `server.js`: intactas.
+- 5 PDFs de cobranzas: intactos.
+- Backups `.bak` NO movidos a `_backups/` todavía (regla TRASPASO: ≥ 1 día de uso real).
+
+### Pendientes / Seguridad
+- 🔴 Cambiar password de `vendedor.prueba@tu-dominio.com` (quedó expuesta `Prueba123!` en pruebas) o borrar cuenta y crear vendedores reales con `node create-vendedor.js`.
+- P4: QR en PDF de venta (qrcodejs ya cargado en ventas.html, falta implementar en ventasPDFVenta).
+- P4: Ajuste manual de stock con motivo (hoy solo mueve por ventas/anulaciones).
+- P4: Mover `.bak` de ventas a `_backups/` tras ≥ 1 día de estabilidad.
+- P4: Logo embebido base64 en PDF de venta (hoy usa cargarLogoPDF con /logoidn.png).
