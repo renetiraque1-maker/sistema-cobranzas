@@ -2,31 +2,26 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f4c5c" />
   <title>MotoVentas — Repuestos y Lubricantes</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="css/ventas.css" />
 </head>
 <body>
-
-  <!-- Loading / Denied -->
   <div id="loadingView" style="padding:40px;text-align:center;">
     <h2 style="color:#0f4c5c;">Cargando módulo de ventas...</h2>
   </div>
-
   <div id="deniedView" class="hidden" style="padding:40px;text-align:center;">
     <h2 style="color:#e76f51;">Acceso denegado</h2>
     <p>Tu rol (<strong id="deniedRole">?</strong>) no tiene acceso al módulo de ventas.</p>
     <p style="margin-top:12px;"><a href="/" class="btn btn-azul">Ir a cobranzas</a></p>
   </div>
-
-  <!-- APP -->
   <div id="appView" class="hidden">
     <header class="topbar">
-      <div class="brand">
-        <i class="fas fa-motorcycle"></i>
-        <span>MotoVentas — Repuestos y Lubricantes</span>
-      </div>
+      <div class="brand"><i class="fas fa-motorcycle"></i><span>MotoVentas — Repuestos y Lubricantes</span></div>
       <div class="user-info">
         <i class="fas fa-user-circle"></i>
         <span id="userEmail">-</span>
@@ -35,25 +30,19 @@
         <button class="btn-salir" onclick="window.ventasLogout()"><i class="fas fa-sign-out-alt"></i> Salir</button>
       </div>
     </header>
-
     <nav class="tabs">
       <button class="tab-btn active" data-tab="pos"><i class="fas fa-cash-register"></i> Punto de Venta</button>
       <button class="tab-btn" data-tab="historial"><i class="fas fa-receipt"></i> Historial</button>
       <button class="tab-btn" data-tab="inventario"><i class="fas fa-boxes"></i> Inventario</button>
       <button class="tab-btn" data-tab="reportes"><i class="fas fa-chart-bar"></i> Reportes</button>
     </nav>
-
     <main class="container">
-
-      <!-- TAB POS -->
       <section id="tab-pos">
         <div class="pos-grid">
           <div>
             <div class="card">
               <h2><i class="fas fa-search"></i> Catálogo</h2>
-              <div class="search-bar">
-                <input type="text" id="posSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasBuscarProductos()" />
-              </div>
+              <div class="search-bar"><input type="text" id="posSearch" placeholder="Código / SKU / Nombre / Marca" oninput="window.ventasBuscarProductos()" autocomplete="off" /></div>
               <div class="cat-filters" id="posCatFilters">
                 <button class="cat-btn active" data-cat="">Todas</button>
                 <button class="cat-btn" data-cat="REPUESTOS">Repuestos</button>
@@ -65,54 +54,29 @@
               <div id="posProductsList" class="prod-list"></div>
             </div>
           </div>
-
           <div>
             <div class="card">
               <h2><i class="fas fa-shopping-cart"></i> Venta actual</h2>
               <div class="table-wrap">
                 <table class="cart-table">
-                  <thead>
-                    <tr><th>Producto</th><th>Cant</th><th>Precio</th><th>Sub</th><th></th></tr>
-                  </thead>
+                  <thead><tr><th>Producto</th><th>Cant</th><th>Precio</th><th>Sub</th><th></th></tr></thead>
                   <tbody id="cartBody"></tbody>
                 </table>
               </div>
-              <div class="total-box">
-                <span>TOTAL</span>
-                <span id="cartTotal">Bs. 0.00</span>
-              </div>
-
-              <div class="form-group">
-                <label>Cliente *</label>
-                <input type="text" id="posClienteNombre" placeholder="Nombre del cliente" />
-              </div>
+              <div class="total-box"><span>TOTAL</span><span id="cartTotal">Bs. 0.00</span></div>
+              <div class="form-group"><label>Cliente (opcional, se asigna auto si queda vacío)</label><input type="text" id="posClienteNombre" placeholder="Nombre del cliente" autocomplete="off" /></div>
               <div class="form-row">
-                <div class="form-group">
-                  <label>CI</label>
-                  <input type="text" id="posClienteCi" placeholder="C.I." />
-                </div>
-                <div class="form-group">
-                  <label>Teléfono</label>
-                  <input type="text" id="posClienteTel" placeholder="Teléfono" />
-                </div>
+                <div class="form-group"><label>CI</label><input type="text" id="posClienteCi" placeholder="Opcional" autocomplete="off" /></div>
+                <div class="form-group"><label>Teléfono</label><input type="text" id="posClienteTel" placeholder="Opcional" autocomplete="off" /></div>
               </div>
-              <div class="form-group">
-                <label>Notas</label>
-                <input type="text" id="posNotas" placeholder="Observaciones opcionales" />
-              </div>
-
-              <button class="btn btn-primary btn-full" id="btnConfirmarVenta" onclick="window.ventasConfirmar()">
-                <i class="fas fa-check-circle"></i> Confirmar Venta
-              </button>
-              <button class="btn btn-rojo btn-full" style="margin-top:8px;" onclick="window.ventasLimpiarCarrito()">
-                <i class="fas fa-trash"></i> Limpiar carrito
-              </button>
+              <div class="form-group"><label>Notas</label><input type="text" id="posNotas" placeholder="Observaciones opcionales" autocomplete="off" /></div>
+              <button class="btn btn-primary btn-full" id="btnConfirmarVenta" onclick="window.ventasConfirmar()"><i class="fas fa-check-circle"></i> Confirmar Venta</button>
+              <button class="btn btn-rojo btn-full" style="margin-top:8px;" onclick="window.ventasLimpiarCarrito()"><i class="fas fa-trash"></i> Limpiar carrito</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB HISTORIAL -->
       <section id="tab-historial" class="hidden">
         <div class="card">
           <h2><i class="fas fa-filter"></i> Filtros</h2>
@@ -132,12 +96,20 @@
           <button class="btn btn-azul" onclick="window.ventasCargarHistorial()"><i class="fas fa-search"></i> Filtrar</button>
         </div>
 
+        <div id="rendicionesBox" class="card hidden">
+          <h2><i class="fas fa-hand-holding-usd"></i> Rendiciones pendientes por vendedor</h2>
+          <div id="rendicionesList"></div>
+        </div>
+
         <div class="card">
           <h2><i class="fas fa-list"></i> Ventas</h2>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>N° Venta</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr>
+                <tr>
+                  <th>N° Venta</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th>
+                  <th>Total</th><th>Estado</th><th>Acciones</th>
+                </tr>
               </thead>
               <tbody id="histBody"></tbody>
             </table>
@@ -145,30 +117,22 @@
         </div>
       </section>
 
-      <!-- TAB INVENTARIO -->
       <section id="tab-inventario" class="hidden">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <h2 style="margin:0;"><i class="fas fa-boxes"></i> Inventario de Productos</h2>
-            <button id="btnNuevoProd" class="btn btn-primary hidden" onclick="window.ventasAbrirModalProducto()">
-              <i class="fas fa-plus"></i> Nuevo Producto
-            </button>
+            <button id="btnNuevoProd" class="btn btn-primary hidden" onclick="window.ventasAbrirModalProducto()"><i class="fas fa-plus"></i> Nuevo Producto</button>
           </div>
-          <div class="search-bar" style="margin-top:12px;">
-            <input type="text" id="invSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasCargarInventario()" />
-          </div>
+          <div class="search-bar" style="margin-top:12px;"><input type="text" id="invSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasCargarInventario()" /></div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead>
-                <tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Mín.</th><th>Activo</th><th>Acciones</th></tr>
-              </thead>
+              <thead><tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Mín.</th><th>Activo</th><th>Acciones</th></tr></thead>
               <tbody id="invBody"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- TAB REPORTES -->
       <section id="tab-reportes" class="hidden">
         <div class="card">
           <h2><i class="fas fa-calendar"></i> Rango de fechas</h2>
@@ -178,37 +142,20 @@
           </div>
           <button class="btn btn-azul" onclick="window.ventasCargarReportes()"><i class="fas fa-sync-alt"></i> Actualizar</button>
         </div>
-
         <div id="repStats" class="stats-grid"></div>
-
         <div class="card">
           <h2><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> Stock bajo</h2>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Mínimo</th></tr></thead>
-              <tbody id="repStockBajo"></tbody>
-            </table>
-          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Mínimo</th></tr></thead><tbody id="repStockBajo"></tbody></table></div>
         </div>
-
         <div class="card">
           <h2><i class="fas fa-trophy" style="color:#d97706;"></i> Top productos vendidos</h2>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Producto</th><th>Cantidad</th><th>Total vendido</th></tr></thead>
-              <tbody id="repTop"></tbody>
-            </table>
-          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Total vendido</th></tr></thead><tbody id="repTop"></tbody></table></div>
         </div>
       </section>
-
     </main>
   </div>
 
-  <!-- Modal genérico -->
-  <div id="modalBackdrop" class="modal-backdrop hidden">
-    <div class="modal" id="modalContent"></div>
-  </div>
+  <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal" id="modalContent"></div></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

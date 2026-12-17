@@ -1,21 +1,51 @@
 // routes/ventas.js - Modulo Ventas POS (Opcion B, aislado)
-// Factory: recibe { authenticate, authorize } desde server.js
+// Sprint C: 3 roles (SUPER_USUARIO / USUARIO / VENTAS), rendicion de cuentas,
+//           anulacion con ventana 1h, eliminar (solo SUPER), reportes por rol.
+
 const express = require('express');
 const { supabaseAdmin } = require('../db');
 
 module.exports = function createVentasRouter({ authenticate, authorize }) {
   const router = express.Router();
 
-  const requireVentas = [authenticate, authorize(['SUPER_USUARIO', 'VENTAS'])];
-  const requireSuper  = [authenticate, authorize(['SUPER_USUARIO'])];
+  // Todos los roles de Ventas
+  const requireVentas    = [authenticate, authorize(['SUPER_USUARIO', 'USUARIO', 'VENTAS'])];
+  const requireAprobar   = [authenticate, authorize(['SUPER_USUARIO', 'USUARIO'])];
+  const requireSuper     = [authenticate, authorize(['SUPER_USUARIO'])];
 
   const CATEGORIAS = ['REPUESTOS', 'LUBRICANTES', 'LLANTAS', 'ACCESORIOS', 'OTROS'];
-  const METODOS_PAGO = ['efectivo', 'transferencia', 'qr', 'otro'];
+  const ANULACION_VENTAS_MINUTOS = 60; // ventana 1 hora para VENTAS
 
-  const num = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : NaN;
-  };
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+
+  async function generarClienteAuto() {
+    const { data } = await supabaseAdmin
+      .from('v_ventas').select('cliente_nombre').ilike('cliente_nombre', 'Cliente %');
+    let maxN = 0;
+    for (const r of data || []) {
+      const m = /^Cliente\s+(\d+)$/i.exec((r.cliente_nombre || '').trim());
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    }
+    return 'Cliente ' + (maxN + 1);
+  }
+
+  function esVentasRole(role) { return role === 'VENTAS'; }
+  function esSuperRole(role)  { return role === 'SUPER_USUARIO'; }
+  function esAdminRole(role)  { return role === 'SUPER_USUARIO' || role === 'USUARIO'; }
+
+  // Regla de anulacion: VENTAS solo si pendiente y <=1h. SUPER siempre. USUARIO nunca.
+  function puedeAnular(role, venta) {
+    if (!venta || venta.estado === 'anulada') return false;
+    if (esSuperRole(role)) return true;
+    if (role === 'USUARIO') return false;
+    if (role === 'VENTAS') {
+      if (venta.estado !== 'pendiente') return false;
+      const t = new Date(venta.fecha).getTime();
+      const diffMin = (Date.now() - t) / 60000;
+      return diffMin <= ANULACION_VENTAS_MINUTOS;
+    }
+    return false;
+  }
 
   // ---------- HEALTHCHECK ----------
   router.get('/ping', ...requireVentas, async (req, res) => {
@@ -23,60 +53,67 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
     try {
       const { error } = await supabaseAdmin.from('v_productos').select('id').limit(1);
       dbStatus = error ? ('ERROR: ' + error.message) : 'OK';
-    } catch (e) {
-      dbStatus = 'ERROR: ' + e.message;
-    }
+    } catch (e) { dbStatus = 'ERROR: ' + e.message; }
     res.json({ ok: true, module: 'ventas', role: req.user.role, email: req.user.email, db: dbStatus, ts: Date.now() });
   });
 
   // ---------- PRODUCTOS ----------
   router.get('/productos', ...requireVentas, async (req, res) => {
     try {
-      const { q, categoria, soloActivos, bajoStock } = req.query;
+      const { q, sku, categoria, soloActivos, bajoStock } = req.query;
       let query = supabaseAdmin.from('v_productos').select('*').order('nombre', { ascending: true });
-
       if (soloActivos === '1' || soloActivos === 'true') query = query.eq('activo', true);
       if (categoria && CATEGORIAS.includes(String(categoria).toUpperCase())) {
         query = query.eq('categoria', String(categoria).toUpperCase());
       }
+      if (sku && sku.trim()) query = query.ilike('codigo_sku', sku.trim());
       if (q && q.trim()) {
         const term = q.trim().replace(/[%_]/g, '');
         query = query.or(`nombre.ilike.%${term}%,codigo_sku.ilike.%${term}%,marca.ilike.%${term}%,descripcion.ilike.%${term}%`);
       }
       const { data, error } = await query;
       if (error) return res.status(500).json({ error: error.message });
-
       let rows = data || [];
       if (bajoStock === '1' || bajoStock === 'true') {
         rows = rows.filter(p => Number(p.stock) <= Number(p.stock_minimo || 0));
       }
       res.json(rows);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   router.post('/productos', ...requireSuper, async (req, res) => {
     try {
       const b = req.body || {};
       const nombre = (b.nombre || '').trim();
-      if (!nombre) return res.status(400).json({ error: 'nombre es obligatorio' });
-
+      const sku = (b.codigo_sku || '').trim();
+      const categoria = (b.categoria || '').toUpperCase();
       const precio = num(b.precio_venta);
       const stock = num(b.stock);
-      const stockMin = num(b.stock_minimo ?? 0);
-      if (isNaN(precio) || precio < 0) return res.status(400).json({ error: 'precio_venta invalido' });
-      if (isNaN(stock) || stock < 0) return res.status(400).json({ error: 'stock invalido' });
-      if (isNaN(stockMin) || stockMin < 0) return res.status(400).json({ error: 'stock_minimo invalido' });
+      const stockMin = num(b.stock_minimo);
 
-      const categoria = (b.categoria || 'REPUESTOS').toUpperCase();
-      if (!CATEGORIAS.includes(categoria)) return res.status(400).json({ error: 'categoria invalida' });
+      if (!nombre) return res.status(400).json({ error: 'El nombre es obligatorio' });
+      if (!sku) return res.status(400).json({ error: 'El SKU es obligatorio' });
+      if (!CATEGORIAS.includes(categoria)) return res.status(400).json({ error: 'Categoría inválida' });
+      if (isNaN(precio) || precio <= 0) return res.status(400).json({ error: 'Precio de venta inválido' });
+      if (isNaN(stock) || stock < 0) return res.status(400).json({ error: 'Stock inválido' });
+      if (isNaN(stockMin) || stockMin < 0) return res.status(400).json({ error: 'Stock mínimo inválido' });
+
+      const { data: dupSku } = await supabaseAdmin
+        .from('v_productos').select('id, nombre, codigo_sku').ilike('codigo_sku', sku).limit(1);
+      if (dupSku && dupSku.length > 0) {
+        return res.status(409).json({ error: `Ya existe un producto con SKU "${sku}": ${dupSku[0].nombre}`, existing_id: dupSku[0].id, type: 'sku_duplicado' });
+      }
+      const { data: allProds } = await supabaseAdmin.from('v_productos').select('id, nombre, codigo_sku');
+      const norm = (s) => (s || '').trim().toLowerCase();
+      const dupNombre = (allProds || []).find(p => norm(p.nombre) === norm(nombre));
+      if (dupNombre) {
+        return res.status(409).json({ error: `Ya existe un producto con el nombre "${nombre}": SKU ${dupNombre.codigo_sku || 's/SKU'}`, existing_id: dupNombre.id, type: 'nombre_duplicado' });
+      }
 
       const row = {
         nombre,
         descripcion: (b.descripcion || '').trim() || null,
-        codigo_sku: (b.codigo_sku || '').trim() || null,
-        categoria,
+        codigo_sku: sku, categoria,
         marca: (b.marca || '').trim() || null,
         precio_venta: precio,
         stock: Math.trunc(stock),
@@ -85,13 +122,15 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
         created_by: req.user.id,
         updated_at: new Date().toISOString()
       };
-
       const { data, error } = await supabaseAdmin.from('v_productos').insert([row]).select().single();
-      if (error) return res.status(400).json({ error: error.message });
+      if (error) {
+        if (/duplicate key|unique/i.test(error.message)) {
+          return res.status(409).json({ error: 'Producto duplicado (SKU o nombre ya existe)' });
+        }
+        return res.status(400).json({ error: error.message });
+      }
       res.status(201).json(data);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   router.put('/productos/:id', ...requireSuper, async (req, res) => {
@@ -99,74 +138,99 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const id = Number(req.params.id);
       if (!Number.isFinite(id)) return res.status(400).json({ error: 'id invalido' });
       const b = req.body || {};
-
       const updates = { updated_at: new Date().toISOString() };
       if (b.nombre !== undefined) {
         const nombre = String(b.nombre).trim();
-        if (!nombre) return res.status(400).json({ error: 'nombre no puede estar vacio' });
+        if (!nombre) return res.status(400).json({ error: 'El nombre es obligatorio' });
         updates.nombre = nombre;
       }
       if (b.descripcion !== undefined) updates.descripcion = String(b.descripcion).trim() || null;
-      if (b.codigo_sku !== undefined) updates.codigo_sku = String(b.codigo_sku).trim() || null;
+      if (b.codigo_sku !== undefined) {
+        const sku = String(b.codigo_sku).trim();
+        if (!sku) return res.status(400).json({ error: 'El SKU es obligatorio' });
+        updates.codigo_sku = sku;
+      }
       if (b.categoria !== undefined) {
         const cat = String(b.categoria).toUpperCase();
-        if (!CATEGORIAS.includes(cat)) return res.status(400).json({ error: 'categoria invalida' });
+        if (!CATEGORIAS.includes(cat)) return res.status(400).json({ error: 'Categoría inválida' });
         updates.categoria = cat;
       }
       if (b.marca !== undefined) updates.marca = String(b.marca).trim() || null;
       if (b.precio_venta !== undefined) {
         const p = num(b.precio_venta);
-        if (isNaN(p) || p < 0) return res.status(400).json({ error: 'precio_venta invalido' });
+        if (isNaN(p) || p <= 0) return res.status(400).json({ error: 'Precio de venta inválido' });
         updates.precio_venta = p;
       }
       if (b.stock !== undefined) {
         const s = num(b.stock);
-        if (isNaN(s) || s < 0) return res.status(400).json({ error: 'stock invalido' });
+        if (isNaN(s) || s < 0) return res.status(400).json({ error: 'Stock inválido' });
         updates.stock = Math.trunc(s);
       }
       if (b.stock_minimo !== undefined) {
         const sm = num(b.stock_minimo);
-        if (isNaN(sm) || sm < 0) return res.status(400).json({ error: 'stock_minimo invalido' });
+        if (isNaN(sm) || sm < 0) return res.status(400).json({ error: 'Stock mínimo inválido' });
         updates.stock_minimo = Math.trunc(sm);
       }
       if (b.activo !== undefined) updates.activo = !!b.activo;
 
-      const { data, error } = await supabaseAdmin
-        .from('v_productos').update(updates).eq('id', id).select().maybeSingle();
-      if (error) return res.status(400).json({ error: error.message });
+      const { data, error } = await supabaseAdmin.from('v_productos').update(updates).eq('id', id).select().maybeSingle();
+      if (error) {
+        if (/duplicate key|unique/i.test(error.message)) return res.status(409).json({ error: 'Producto duplicado (SKU o nombre ya existe)' });
+        return res.status(400).json({ error: error.message });
+      }
       if (!data) return res.status(404).json({ error: 'Producto no encontrado' });
       res.json(data);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Soft-delete: preserva historial de ventas (v_venta_items tiene FK a v_productos)
+  router.post('/productos/:id/sumar-stock', ...requireSuper, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isFinite(id)) return res.status(400).json({ error: 'id invalido' });
+      const cantidad = num((req.body || {}).cantidad);
+      if (!Number.isFinite(cantidad) || cantidad <= 0 || !Number.isInteger(cantidad)) {
+        return res.status(400).json({ error: 'cantidad debe ser un número entero mayor a 0' });
+      }
+      const { data: prod, error: selErr } = await supabaseAdmin
+        .from('v_productos').select('id, stock, nombre, codigo_sku').eq('id', id).maybeSingle();
+      if (selErr) return res.status(500).json({ error: selErr.message });
+      if (!prod) return res.status(404).json({ error: 'Producto no encontrado' });
+
+      const nuevoStock = Number(prod.stock) + Math.trunc(cantidad);
+      const { data, error } = await supabaseAdmin.from('v_productos')
+        .update({ stock: nuevoStock, updated_at: new Date().toISOString() })
+        .eq('id', id).select().single();
+      if (error) return res.status(400).json({ error: error.message });
+      res.json(data);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   router.delete('/productos/:id', ...requireSuper, async (req, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isFinite(id)) return res.status(400).json({ error: 'id invalido' });
-      const { data, error } = await supabaseAdmin
-        .from('v_productos')
+      const { data, error } = await supabaseAdmin.from('v_productos')
         .update({ activo: false, updated_at: new Date().toISOString() })
         .eq('id', id).select().maybeSingle();
       if (error) return res.status(400).json({ error: error.message });
       if (!data) return res.status(404).json({ error: 'Producto no encontrado' });
       res.json({ ok: true, id, activo: false });
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   // ---------- VENTAS ----------
   router.get('/ventas', ...requireVentas, async (req, res) => {
     try {
-      const { desde, hasta, estado, q } = req.query;
-      let query = supabaseAdmin
-        .from('v_ventas')
-        .select('*, v_pagos_venta(monto)')
-        .order('fecha', { ascending: false })
-        .limit(500);
+      const { desde, hasta, estado, q, usuario_id } = req.query;
+      let query = supabaseAdmin.from('v_ventas').select('*')
+        .order('fecha', { ascending: false }).limit(500);
+
+      // VENTAS ve solo sus propias ventas
+      if (esVentasRole(req.user.role)) {
+        query = query.eq('usuario_id', req.user.id);
+      } else if (usuario_id) {
+        query = query.eq('usuario_id', usuario_id);
+      }
 
       if (desde) query = query.gte('fecha', `${desde}T00:00:00`);
       if (hasta) query = query.lte('fecha', `${hasta}T23:59:59`);
@@ -179,17 +243,29 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const { data, error } = await query;
       if (error) return res.status(500).json({ error: error.message });
 
+      // Si es admin (SUPER/USUARIO), traer profiles para mostrar nombre de vendedor
+      let profilesMap = {};
+      if (esAdminRole(req.user.role)) {
+        const ids = Array.from(new Set((data || []).map(v => v.usuario_id).filter(Boolean)));
+        if (ids.length > 0) {
+          const { data: profs } = await supabaseAdmin.from('profiles').select('id, email, role').in('id', ids);
+          (profs || []).forEach(p => { profilesMap[p.id] = p; });
+        }
+      }
+
       const rows = (data || []).map(v => {
-        const pagado = (v.v_pagos_venta || []).reduce((s, p) => s + Number(p.monto || 0), 0);
         const total = Number(v.total || 0);
-        const copy = { ...v, pagado, saldo: Math.max(0, total - pagado) };
-        delete copy.v_pagos_venta;
-        return copy;
+        const pagado = v.estado === 'pagada' ? total : 0;
+        return {
+          ...v,
+          pagado,
+          saldo: 0,
+          puede_anular: puedeAnular(req.user.role, v),
+          vendedor_email: esAdminRole(req.user.role) && v.usuario_id && profilesMap[v.usuario_id] ? profilesMap[v.usuario_id].email : null
+        };
       });
       res.json(rows);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   router.get('/ventas/:id', ...requireVentas, async (req, res) => {
@@ -200,26 +276,25 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const { data, error } = await supabaseAdmin
         .from('v_ventas')
         .select('*, v_venta_items(*), v_pagos_venta(*)')
-        .eq('id', id)
-        .maybeSingle();
-
+        .eq('id', id).maybeSingle();
       if (error) return res.status(500).json({ error: error.message });
       if (!data) return res.status(404).json({ error: 'Venta no encontrada' });
 
-      const pagado = (data.v_pagos_venta || []).reduce((s, p) => s + Number(p.monto || 0), 0);
+      if (esVentasRole(req.user.role) && data.usuario_id !== req.user.id) {
+        return res.status(403).json({ error: 'No puedes ver ventas de otros vendedores' });
+      }
+
       const total = Number(data.total || 0);
-      res.json({ ...data, pagado, saldo: Math.max(0, total - pagado) });
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+      const pagado = data.estado === 'pagada' ? total : 0;
+      res.json({ ...data, pagado, saldo: 0, puede_anular: puedeAnular(req.user.role, data) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // POST /ventas - nace PENDIENTE, guarda pago_recibido y cambio
   router.post('/ventas', ...requireVentas, async (req, res) => {
     try {
       const b = req.body || {};
-      const clienteNombre = (b.cliente_nombre || '').trim();
-      if (!clienteNombre) return res.status(400).json({ error: 'cliente_nombre es obligatorio' });
-
+      let clienteNombre = (b.cliente_nombre || '').trim();
       const itemsRaw = Array.isArray(b.items) ? b.items : [];
       if (itemsRaw.length === 0) return res.status(400).json({ error: 'La venta debe tener al menos 1 item' });
 
@@ -228,12 +303,24 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
         cantidad: Math.trunc(Number(it.cantidad)),
         precio_unitario: Number(it.precio_unitario)
       }));
-
       for (const it of items) {
         if (!Number.isFinite(it.producto_id) || it.producto_id <= 0) return res.status(400).json({ error: 'producto_id invalido' });
         if (!Number.isFinite(it.cantidad) || it.cantidad <= 0) return res.status(400).json({ error: 'cantidad invalida' });
         if (!Number.isFinite(it.precio_unitario) || it.precio_unitario < 0) return res.status(400).json({ error: 'precio_unitario invalido' });
       }
+
+      const totalEsperado = items.reduce((s, it) => s + it.cantidad * it.precio_unitario, 0);
+      let pagoCliente = b.pago_cliente !== undefined && b.pago_cliente !== null && b.pago_cliente !== ''
+        ? Number(b.pago_cliente) : totalEsperado;
+      if (!Number.isFinite(pagoCliente) || pagoCliente <= 0) return res.status(400).json({ error: 'Pago recibido inválido' });
+      if (pagoCliente < totalEsperado - 0.01) {
+        return res.status(400).json({
+          error: `Pago insuficiente. Total: ${totalEsperado.toFixed(2)}, Recibido: ${pagoCliente.toFixed(2)}, Faltan: ${(totalEsperado - pagoCliente).toFixed(2)}`,
+          total_esperado: totalEsperado, pago_recibido: pagoCliente, faltante: totalEsperado - pagoCliente
+        });
+      }
+      const cambio = pagoCliente - totalEsperado;
+      if (!clienteNombre) clienteNombre = await generarClienteAuto();
 
       const { data, error } = await supabaseAdmin.rpc('v_crear_venta', {
         p_cliente_nombre: clienteNombre,
@@ -243,14 +330,102 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
         p_items: items,
         p_usuario_id: req.user.id
       });
-
       if (error) return res.status(400).json({ error: error.message });
-      res.status(201).json(data);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+
+      // Guardar pago_recibido + cambio en v_ventas. La venta queda en estado 'pendiente' (renta al dueño).
+      await supabaseAdmin.from('v_ventas')
+        .update({
+          pago_recibido: pagoCliente,
+          cambio: cambio,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', data.venta_id);
+
+      res.status(201).json({
+        venta_id: data.venta_id,
+        numero_venta: data.numero_venta,
+        total: data.total,
+        cliente_nombre: clienteNombre,
+        pago_cliente: pagoCliente,
+        cambio: cambio,
+        estado: 'pendiente'
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // POST /ventas/:id/aprobar - SUPER o USUARIO marcan rendida
+  router.post('/ventas/:id/aprobar', ...requireAprobar, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isFinite(id)) return res.status(400).json({ error: 'id invalido' });
+
+      const { data: venta, error: selErr } = await supabaseAdmin
+        .from('v_ventas').select('id, estado, total').eq('id', id).maybeSingle();
+      if (selErr) return res.status(500).json({ error: selErr.message });
+      if (!venta) return res.status(404).json({ error: 'Venta no encontrada' });
+      if (venta.estado === 'anulada') return res.status(400).json({ error: 'No se puede aprobar una venta anulada' });
+      if (venta.estado === 'pagada') return res.status(400).json({ error: 'La venta ya está pagada' });
+
+      const { data, error } = await supabaseAdmin.from('v_ventas')
+        .update({
+          estado: 'pagada',
+          aprobado_por: req.user.id,
+          fecha_aprobacion: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', id).select().single();
+      if (error) return res.status(400).json({ error: error.message });
+
+      res.json({
+        venta_id: data.id,
+        numero_venta: data.numero_venta,
+        estado: 'pagada',
+        aprobado_por: req.user.id,
+        fecha_aprobacion: data.fecha_aprobacion
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // POST /ventas/aprobar-lote - aprueba varias ventas del mismo vendedor (o de varias)
+  router.post('/ventas/aprobar-lote', ...requireAprobar, async (req, res) => {
+    try {
+      const ids = Array.isArray((req.body || {}).venta_ids) ? (req.body.venta_ids) : [];
+      if (ids.length === 0) return res.status(400).json({ error: 'venta_ids vacío' });
+
+      const numericIds = ids.map(Number).filter(n => Number.isFinite(n));
+      if (numericIds.length === 0) return res.status(400).json({ error: 'venta_ids invalidos' });
+
+      const { data: ventas, error: selErr } = await supabaseAdmin
+        .from('v_ventas').select('id, estado, total').in('id', numericIds);
+      if (selErr) return res.status(500).json({ error: selErr.message });
+      const validas = (ventas || []).filter(v => v.estado === 'pendiente');
+      if (validas.length === 0) {
+        return res.status(400).json({ error: 'No hay ventas pendientes en la lista' });
+      }
+      const idsValid = validas.map(v => v.id);
+      const totalRendido = validas.reduce((s, v) => s + Number(v.total || 0), 0);
+
+      const { error: updErr } = await supabaseAdmin.from('v_ventas')
+        .update({
+          estado: 'pagada',
+          aprobado_por: req.user.id,
+          fecha_aprobacion: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .in('id', idsValid);
+      if (updErr) return res.status(400).json({ error: updErr.message });
+
+      res.json({
+        ok: true,
+        aprobadas: idsValid.length,
+        total_rendido: totalRendido,
+        aprobado_por: req.user.id,
+        fecha_aprobacion: new Date().toISOString()
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // POST /ventas/:id/anular - reglas por rol + ventana 1h
   router.post('/ventas/:id/anular', ...requireVentas, async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -258,87 +433,81 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const motivo = ((req.body || {}).motivo || '').trim();
       if (!motivo) return res.status(400).json({ error: 'motivo de anulacion obligatorio' });
 
-      const { data, error } = await supabaseAdmin.rpc('v_anular_venta', {
-        p_venta_id: id,
-        p_motivo: motivo,
-        p_usuario_id: req.user.id
-      });
+      const { data: venta, error: selErr } = await supabaseAdmin
+        .from('v_ventas').select('*').eq('id', id).maybeSingle();
+      if (selErr) return res.status(500).json({ error: selErr.message });
+      if (!venta) return res.status(404).json({ error: 'Venta no encontrada' });
 
+      if (esVentasRole(req.user.role) && venta.usuario_id !== req.user.id) {
+        return res.status(403).json({ error: 'No puedes anular ventas de otros vendedores' });
+      }
+
+      if (!puedeAnular(req.user.role, venta)) {
+        if (role === 'USUARIO') {
+          return res.status(403).json({ error: 'El rol USUARIO no puede anular ventas' });
+        }
+        if (esVentasRole(req.user.role)) {
+          if (venta.estado !== 'pendiente') {
+            return res.status(403).json({ error: 'Solo puedes anular ventas en estado pendiente' });
+          }
+          return res.status(403).json({ error: `Solo puedes anular dentro de los primeros ${ANULACION_VENTAS_MINUTOS} minutos` });
+        }
+        return res.status(403).json({ error: 'No tienes permiso para anular esta venta' });
+      }
+
+      const { data, error } = await supabaseAdmin.rpc('v_anular_venta', {
+        p_venta_id: id, p_motivo: motivo, p_usuario_id: req.user.id
+      });
       if (error) return res.status(400).json({ error: error.message });
       res.json(data);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // ---------- PAGOS ----------
-  router.post('/ventas/:id/pagos', ...requireVentas, async (req, res) => {
+  // DELETE /ventas/:id - solo SUPER_USUARIO (limpieza de datos de prueba)
+  router.delete('/ventas/:id', ...requireSuper, async (req, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isFinite(id)) return res.status(400).json({ error: 'id invalido' });
 
-      const b = req.body || {};
-      const monto = num(b.monto);
-      const metodo = String(b.metodo || 'efectivo').toLowerCase();
-      if (isNaN(monto) || monto <= 0) return res.status(400).json({ error: 'monto invalido' });
-      if (!METODOS_PAGO.includes(metodo)) return res.status(400).json({ error: 'metodo invalido' });
-
-      const { data: venta, error: vErr } = await supabaseAdmin
-        .from('v_ventas').select('id, total, estado').eq('id', id).maybeSingle();
-      if (vErr) return res.status(500).json({ error: vErr.message });
+      const { data: venta, error: selErr } = await supabaseAdmin
+        .from('v_ventas').select('id, estado, numero_venta').eq('id', id).maybeSingle();
+      if (selErr) return res.status(500).json({ error: selErr.message });
       if (!venta) return res.status(404).json({ error: 'Venta no encontrada' });
-      if (venta.estado === 'anulada') return res.status(400).json({ error: 'No se puede pagar una venta anulada' });
 
-      const { data: pagosPrev, error: pErr } = await supabaseAdmin
-        .from('v_pagos_venta').select('monto').eq('venta_id', id);
-      if (pErr) return res.status(500).json({ error: pErr.message });
-
-      const yaPagado = (pagosPrev || []).reduce((s, p) => s + Number(p.monto || 0), 0);
-      const total = Number(venta.total || 0);
-      const saldo = Math.max(0, total - yaPagado);
-
-      if (monto > saldo + 0.01) {
-        return res.status(400).json({ error: `El monto (${monto}) excede el saldo pendiente (${saldo.toFixed(2)})` });
+      // Restaurar stock antes de borrar (solo si no estaba anulada)
+      if (venta.estado !== 'anulada') {
+        const { data: items } = await supabaseAdmin
+          .from('v_venta_items').select('producto_id, cantidad').eq('venta_id', id);
+        for (const it of items || []) {
+          const { data: prod } = await supabaseAdmin.from('v_productos')
+            .select('stock').eq('id', it.producto_id).maybeSingle();
+          if (prod) {
+            await supabaseAdmin.from('v_productos')
+              .update({ stock: Number(prod.stock) + Number(it.cantidad), updated_at: new Date().toISOString() })
+              .eq('id', it.producto_id);
+          }
+        }
       }
 
-      const { data: pago, error: insErr } = await supabaseAdmin
-        .from('v_pagos_venta')
-        .insert([{
-          venta_id: id,
-          monto,
-          metodo,
-          notas: (b.notas || '').trim() || null,
-          usuario_id: req.user.id
-        }])
-        .select().single();
-      if (insErr) return res.status(400).json({ error: insErr.message });
+      // Borrar venta (CASCADE elimina items y pagos)
+      const { error: delErr } = await supabaseAdmin.from('v_ventas').delete().eq('id', id);
+      if (delErr) return res.status(400).json({ error: delErr.message });
 
-      const nuevoPagado = yaPagado + monto;
-      let nuevoEstado = venta.estado;
-      if (nuevoPagado >= total - 0.01) {
-        nuevoEstado = 'pagada';
-        await supabaseAdmin.from('v_ventas')
-          .update({ estado: 'pagada', updated_at: new Date().toISOString() })
-          .eq('id', id);
-      }
+      res.json({ ok: true, id, numero_venta: venta.numero_venta, deleted: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
-      res.status(201).json({
-        pago,
-        venta_id: id,
-        pagado: nuevoPagado,
-        saldo: Math.max(0, total - nuevoPagado),
-        estado: nuevoEstado
-      });
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+  // POST /pagos - ELIMINADO (ventas al contado)
+  router.post('/ventas/:id/pagos', ...requireVentas, (req, res) => {
+    res.status(410).json({ error: 'Las ventas son al contado y se rinden al dueño/admin. No aplica pago parcial.' });
   });
 
   // ---------- REPORTES ----------
   router.get('/reportes/resumen', ...requireVentas, async (req, res) => {
     try {
       const { desde, hasta } = req.query;
-      let qVentas = supabaseAdmin.from('v_ventas').select('id, total, estado, fecha');
+      let qVentas = supabaseAdmin.from('v_ventas').select('id, total, estado, fecha, usuario_id');
+      if (esVentasRole(req.user.role)) qVentas = qVentas.eq('usuario_id', req.user.id);
       if (desde) qVentas = qVentas.gte('fecha', `${desde}T00:00:00`);
       if (hasta) qVentas = qVentas.lte('fecha', `${hasta}T23:59:59`);
       const { data: ventas, error: vErr } = await qVentas;
@@ -347,26 +516,21 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const all = ventas || [];
       const validas = all.filter(v => v.estado !== 'anulada');
       const anuladas = all.filter(v => v.estado === 'anulada');
+      const pagadas = validas.filter(v => v.estado === 'pagada');
+      const pendientes = validas.filter(v => v.estado === 'pendiente');
       const idsValidas = validas.map(v => v.id);
 
-      let pagos = [];
       let items = [];
       if (idsValidas.length > 0) {
-        const { data: pData } = await supabaseAdmin
-          .from('v_pagos_venta').select('venta_id, monto').in('venta_id', idsValidas);
-        pagos = pData || [];
-
         const { data: iData } = await supabaseAdmin
-          .from('v_venta_items')
-          .select('producto_id, producto_nombre, cantidad, subtotal')
-          .in('venta_id', idsValidas);
+          .from('v_venta_items').select('producto_id, producto_nombre, cantidad, subtotal').in('venta_id', idsValidas);
         items = iData || [];
       }
 
-      const totalFacturado = validas.reduce((s, v) => s + Number(v.total || 0), 0);
-      const totalAnulado   = anuladas.reduce((s, v) => s + Number(v.total || 0), 0);
-      const totalCobrado   = pagos.reduce((s, p) => s + Number(p.monto || 0), 0);
-      const saldoPendiente = Math.max(0, totalFacturado - totalCobrado);
+      const totalFacturado       = validas.reduce((s, v) => s + Number(v.total || 0), 0);
+      const totalAnulado         = anuladas.reduce((s, v) => s + Number(v.total || 0), 0);
+      const totalRendido         = pagadas.reduce((s, v) => s + Number(v.total || 0), 0);
+      const totalPendienteRendir = pendientes.reduce((s, v) => s + Number(v.total || 0), 0);
 
       const porEstado = { pendiente: 0, pagada: 0, anulada: 0 };
       all.forEach(v => { if (porEstado[v.estado] !== undefined) porEstado[v.estado]++; });
@@ -389,15 +553,13 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
         totalAnuladas: anuladas.length,
         totalFacturado,
         totalAnulado,
-        totalCobrado,
-        saldoPendiente,
+        totalRendido,
+        totalPendienteRendir,
         porEstado,
         topProductos,
         stockBajo
       });
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   return router;

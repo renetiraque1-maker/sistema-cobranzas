@@ -60,6 +60,8 @@
             document.getElementById('btnEditar').style.display = 'inline-flex';
             document.getElementById('btnGestionarUsuarios').style.display = 'inline-flex';
             document.getElementById('btnCatalogo').style.display = 'inline-flex';
+        }
+        if (role === 'SUPER_USUARIO' || role === 'USUARIO') {
             if (!document.getElementById('btnVentas')) {
                 const btnCatRef = document.getElementById('btnCatalogo');
                 if (btnCatRef && btnCatRef.parentNode) {
@@ -72,12 +74,6 @@
                     btnCatRef.parentNode.insertBefore(btnVentas, btnCatRef.nextSibling);
                 }
             }
-        } else {
-            document.getElementById('btnCapital').style.display = 'none';
-            document.getElementById('btnNuevoCliente').style.display = 'none';
-            document.getElementById('btnRetirarGanancia').style.display = 'none';
-            document.getElementById('btnEditar').style.display = 'none';
-            document.getElementById('btnGestionarUsuarios').style.display = 'none';
         }
     }
 
