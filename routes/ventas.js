@@ -290,65 +290,59 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // POST /ventas - nace PENDIENTE, guarda pago_recibido y cambio
+  // POST /ventas - nace PENDIENTE; precio, stock, pago y cambio se resuelven en la RPC
   router.post('/ventas', ...requireVentas, async (req, res) => {
     try {
       const b = req.body || {};
-      let clienteNombre = (b.cliente_nombre || '').trim();
+      let clienteNombre = (typeof b.cliente_nombre === 'string' ? b.cliente_nombre : '').trim();
       const itemsRaw = Array.isArray(b.items) ? b.items : [];
       if (itemsRaw.length === 0) return res.status(400).json({ error: 'La venta debe tener al menos 1 item' });
 
-      const items = itemsRaw.map(it => ({
-        producto_id: Number(it.producto_id),
-        cantidad: Math.trunc(Number(it.cantidad)),
-        precio_unitario: Number(it.precio_unitario)
-      }));
-      for (const it of items) {
-        if (!Number.isFinite(it.producto_id) || it.producto_id <= 0) return res.status(400).json({ error: 'producto_id invalido' });
-        if (!Number.isFinite(it.cantidad) || it.cantidad <= 0) return res.status(400).json({ error: 'cantidad invalida' });
-        if (!Number.isFinite(it.precio_unitario) || it.precio_unitario < 0) return res.status(400).json({ error: 'precio_unitario invalido' });
+      // Solo se envían ID y cantidad: cualquier precio del cliente se descarta.
+      const items = [];
+      for (const it of itemsRaw) {
+        const productoId = Number(it && it.producto_id);
+        const cantidad = Number(it && it.cantidad);
+        if (!Number.isSafeInteger(productoId) || productoId <= 0) return res.status(400).json({ error: 'producto_id invalido' });
+        if (!Number.isSafeInteger(cantidad) || cantidad <= 0) return res.status(400).json({ error: 'cantidad invalida' });
+        items.push({ producto_id: productoId, cantidad });
       }
+      items.sort((x, y) => x.producto_id - y.producto_id);
 
-      const totalEsperado = items.reduce((s, it) => s + it.cantidad * it.precio_unitario, 0);
-      let pagoCliente = b.pago_cliente !== undefined && b.pago_cliente !== null && b.pago_cliente !== ''
-        ? Number(b.pago_cliente) : totalEsperado;
-      if (!Number.isFinite(pagoCliente) || pagoCliente <= 0) return res.status(400).json({ error: 'Pago recibido inválido' });
-      if (pagoCliente < totalEsperado - 0.01) {
-        return res.status(400).json({
-          error: `Pago insuficiente. Total: ${totalEsperado.toFixed(2)}, Recibido: ${pagoCliente.toFixed(2)}, Faltan: ${(totalEsperado - pagoCliente).toFixed(2)}`,
-          total_esperado: totalEsperado, pago_recibido: pagoCliente, faltante: totalEsperado - pagoCliente
-        });
+      let pagoCliente = null;
+      if (b.pago_cliente !== undefined && b.pago_cliente !== null && b.pago_cliente !== '') {
+        pagoCliente = Number(b.pago_cliente);
+        if (!Number.isFinite(pagoCliente) || pagoCliente <= 0) return res.status(400).json({ error: 'Pago recibido inválido' });
+        pagoCliente = Math.round(pagoCliente * 100) / 100;
       }
-      const cambio = pagoCliente - totalEsperado;
       if (!clienteNombre) clienteNombre = await generarClienteAuto();
 
-      const { data, error } = await supabaseAdmin.rpc('v_crear_venta', {
+      const { data, error } = await supabaseAdmin.rpc('v_crear_venta_con_pago', {
         p_cliente_nombre: clienteNombre,
-        p_cliente_ci: (b.cliente_ci || '').trim() || null,
-        p_cliente_telefono: (b.cliente_telefono || '').trim() || null,
-        p_notas: (b.notas || '').trim() || null,
+        p_cliente_ci: (typeof b.cliente_ci === 'string' ? b.cliente_ci : '').trim() || null,
+        p_cliente_telefono: (typeof b.cliente_telefono === 'string' ? b.cliente_telefono : '').trim() || null,
+        p_notas: (typeof b.notas === 'string' ? b.notas : '').trim() || null,
         p_items: items,
-        p_usuario_id: req.user.id
+        p_usuario_id: req.user.id,
+        p_pago_recibido: pagoCliente
       });
       if (error) return res.status(400).json({ error: error.message });
 
-      // Guardar pago_recibido + cambio en v_ventas. La venta queda en estado 'pendiente' (renta al dueño).
-      await supabaseAdmin.from('v_ventas')
-        .update({
-          pago_recibido: pagoCliente,
-          cambio: cambio,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', data.venta_id);
+      const total = Number(data && data.total);
+      const pagoRecibido = Number(data && data.pago_recibido);
+      const cambio = Number(data && data.cambio);
+      if (!data || !Number.isFinite(total) || !Number.isFinite(pagoRecibido) || !Number.isFinite(cambio)) {
+        return res.status(500).json({ error: 'La venta se registró, pero la respuesta de la base no es válida. Revisar la venta generada.' });
+      }
 
       res.status(201).json({
         venta_id: data.venta_id,
         numero_venta: data.numero_venta,
-        total: data.total,
+        total,
         cliente_nombre: clienteNombre,
-        pago_cliente: pagoCliente,
-        cambio: cambio,
-        estado: 'pendiente'
+        pago_cliente: pagoRecibido,
+        cambio,
+        estado: data.estado || 'pendiente'
       });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
