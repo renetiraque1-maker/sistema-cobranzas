@@ -675,7 +675,10 @@
             return;
         }
         const totalCuotas = datosClienteActual.totalCuotas;
-        const pagosRealizados = historialCompleto.length;
+        const pagosRealizados = historialCompleto.filter(h => {
+            const estado = (h.estadoCuota || '').trim().toUpperCase();
+            return estado && estado !== 'CUOTA INICIAL';
+        }).length;
         const totalPagado = historialCompleto.reduce((sum, item) => sum + (parseFloat(item.cuota) || 0), 0);
         const montoTotal = parseFloat(datosClienteActual.montoTotal) || 0;
         const saldoPendiente = montoTotal - totalPagado;
