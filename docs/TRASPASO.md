@@ -1011,3 +1011,9 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - M-03 cubre la numeración, unicidad y validación básica de recibos de Cobranzas, y la numeración atómica de `v_ventas.numero_venta`. La venta concurrente de productos con bloqueos en distinto orden puede seguir teniendo deadlocks normales de PostgreSQL; no hay reintento automático.
 - La RPC no impide registrar dos pagos distintos para la misma cuota con números de recibo diferentes; falta ligar cada recibo a un calendario explícito de cuotas. Tampoco valida que un pago exceda el saldo, no modifica recibos históricos y no verifica el monto en letras.
 - Publicado: `5a76e0c` (recibos, servidor/frontend y pruebas; migración `correcciones/M-03/migracion.sql`) y `95b4f1a` (migración/reversión de numeración de ventas y evidencia). `npm test` → **61/61**. Verificado por HTTP que `/js/app.js` de producción ya envía `productoId` y no el número/datos de cliente; `v_guardar_recibo` y `v_crear_venta_con_pago` responden por PostgREST y rechazan entradas inválidas con `P0001`. Pendiente la prueba autenticada de un cobro y una venta reales después del despliegue.
+
+## Actualización 2026-12-19 — M-04 parcial: scripts de verificación
+
+- `npm run verify` ya no llama al inexistente `_verify-sistema.ps1`: ejecuta `node --check` sobre `server.js`, `db.js`, `routes/ventas.js`, `public/js/app.js`, `public/js/ventas.js` y las utilidades `lib/verificacion.js`, `lib/creditos.js`, `lib/fechas.js`, y después `npm test`.
+- Se eliminó `npm run fix`, que apuntaba al inexistente `_fix-sistema.ps1` y no tenía una reparación automática segura. M-04 sigue parcial porque falta cobertura de todos los flujos y pruebas autenticadas; la suite actual es de 61 pruebas.
+- Verificado: `npm run verify` → sintaxis OK y **61/61** pruebas. Publicado en el commit de esta actualización.
