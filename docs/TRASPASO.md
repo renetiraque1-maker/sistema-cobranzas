@@ -990,3 +990,22 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - El control de capital ya es compartido por alta, edición y retiros. `/capital/aporte` no toma el bloqueo porque solo aumenta el capital; una carrera con un retiro/alta podría provocar un rechazo transitorio, no una sobreasignación.
 - La ganancia disponible sigue basada en ganancias esperadas; la política contable queda para definición del propietario/contador. Pendiente prueba autenticada de alta y retiro reales tras el despliegue.
 - Publicado: commit `8103653` en `main` y `origin/main` (2026-12-19), con las RPC ya aplicadas en Supabase. `npm test` → **57/57**; `git diff --check` y `node --check` → OK. Las tres RPC quedaron visibles por PostgREST y con ejecución únicamente para `service_role`. No se hizo una prueba autenticada de alta/retiro en Render.
+
+## Actualización 2026-12-19 — M-03: recibos con correlativo atómico y datos validados
+
+### Qué se cambió
+- Se verificó que `cobranzas` tenía 94 recibos, 0 vacíos, 0 duplicados y todos con seis dígitos (máximo `000155`). La migración agrega `NOT NULL` y `UNIQUE (num_recibo)` y crea `public.v_guardar_recibo` (solo `service_role`).
+- La RPC toma bajo bloqueo el siguiente número libre, genera el id y la fecha UTC, y copia cliente, CI, dirección, equipo, marca/modelo, IMEI y teléfono desde el producto activo. Exige que el producto exista, esté activo y que el CI recibido coincida.
+- `POST /guardar-recibo` valida monto positivo y estado no vacío, y llama a la RPC. Ya no lee ni confía en `num_recibo`, cliente, dirección, equipo, marca, IMEI, teléfono ni fecha del body. Un conflicto de unicidad hipotético (`23505`) responde 409; los errores de negocio `P0001` responden 400; crédito inexistente 404.
+- El frontend envía `productoId`, deja de mandar el número de recibo y los campos de cliente falseables, y evita un doble envío simultáneo desde la misma pestaña con una bandera de guardado.
+- Migración: `correcciones/M-03/migracion.sql`; rollback: `reversion.sql`; explicación: `LEEME.md`. Scripts de servidor actualizados; pruebas nuevas en `tests/recibos-integridad.test.cjs` (4). `npm test` → **61/61**.
+
+### Verificación en la base real
+- Respaldo previo: `_backup_auditoria-20261219-152013/pre-m03.json` (SHA-256 en `pre-m03-manifest.json`).
+- Ensayo dentro de `BEGIN ... ROLLBACK`: 11 comprobaciones. Se crearon dos recibos temporales con números `000156` y `000157` consecutivos; los datos de cliente/producto salieron del producto y el CI/estado se normalizaron. Se rechazaron producto inexistente/inactivo, CI que no corresponde, monto 0/negativo, estado vacío, un número duplicado (restricción UNIQUE) y un número nulo (NOT NULL). El rollback eliminó la RPC, la restricción y los datos temporales.
+- Migración aplicada y comparada contra el respaldo: las cuatro tablas quedaron idénticas. Prueba de bloqueo real: mientras otra conexión retenía el advisory lock de recibos, la segunda recibió código `55P03`; no se insertó nada.
+- Por PostgREST con `service_role`, `v_guardar_recibo` existe y rechaza CI incorrecto y monto cero con `P0001`, sin insertar. `num_recibo` es `NOT NULL` y la restricción única está presente.
+
+### Límites
+- M-03 queda **parcial**: la numeración y unicidad de recibos de Cobranzas está resuelta, pero `v_crear_venta_con_pago` sigue generando `v_ventas.numero_venta` con `MAX + 1` sin lock global. Dos ventas concurrentes aún podrían chocar y una fallar (la restricción UNIQUE evita duplicados, pero no la carrera).
+- La RPC no impide registrar dos pagos distintos para la misma cuota con números de recibo diferentes; falta ligar cada recibo a un calendario explícito de cuotas. Tampoco valida que un pago exceda el saldo, no modifica recibos históricos y no verifica el monto en letras.

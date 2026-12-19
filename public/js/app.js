@@ -210,6 +210,7 @@
     let clienteCargadoCI = '';
     let productoSeleccionadoId = null;
     let productoEditandoId = null;
+    let guardandoRecibo = false;
 
     // ============================================================
     // INICIALIZACIí“N
@@ -904,13 +905,13 @@
         const ci = clienteCargadoCI;
         if (!ci) return alert('Primero busca un cliente.');
         if (!document.getElementById('c_nombre').value) return alert('Busca un cliente primero.');
-        const numRecibo = document.getElementById('recibo_num').value;
-        if (!numRecibo || numRecibo === '000000') return alert('Espera a que se genere el número de recibo.');
+        if (!productoSeleccionadoId) return alert('Selecciona un cliente antes de registrar el pago.');
         if (datosClienteActual && datosClienteActual.montoTotal != null
             && calcularSaldoPendiente(historialCompleto, datosClienteActual.montoTotal) <= 0.009) {
             alert('Este crédito ya está pagado o no tiene saldo pendiente. No se registró otro pago.');
             return;
         }
+        if (guardandoRecibo) return;
 
         if (!/^\d+$/.test(ci)) {
             alert('El CI del cliente no es numérico. Por favor, busca el cliente nuevamente.');
@@ -918,13 +919,8 @@
         }
 
         const payload = {
-            num_recibo: numRecibo,
-            cliente: document.getElementById('c_nombre').value,
             ci: ci,
-            direccion: document.getElementById('c_direccion').value,
-            equipo: document.getElementById('c_equipo').value,
-            marcaModelo: document.getElementById('c_marca').value,
-            imei: document.getElementById('c_imei').value,
+            productoId: productoSeleccionadoId,
             cuota: document.getElementById('c_cuota').value,
             mes: document.getElementById('c_mes').value,
             estadoCuota: document.getElementById('c_num_cuota').value,
@@ -932,6 +928,7 @@
             observaciones: document.getElementById('c_obs').value
         };
 
+        guardandoRecibo = true;
         try {
             const res = await fetchWithAuth('/guardar-recibo', {
                 method: 'POST',
@@ -949,6 +946,8 @@
         } catch (err) {
             alert('Error al conectar con el servidor.');
             console.error(err);
+        } finally {
+            guardandoRecibo = false;
         }
     }
 

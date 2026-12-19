@@ -232,19 +232,46 @@ app.get('/siguiente-recibo', authenticate, authorize(['SUPER_USUARIO','USUARIO']
 
 app.post('/guardar-recibo', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {
     const p = req.body;
-    if (isNaN(p.ci)) return res.status(400).json({ error: 'El CI debe ser numérico' });
-    const nuevo = {
-        id: Date.now(), num_recibo: p.num_recibo, ci: p.ci, cliente: p.cliente,
-        direccion: p.direccion, equipo: p.equipo,
-        telefono: p.telefono, marca_modelo: p.marcaModelo,
-        imei: p.imei,
-        telefono: p.telefono, cuota: parseFloat(p.cuota) || 0, mes: p.mes,
-        estado_cuota: p.estadoCuota, monto_literal: p.montoLiteral,
-        observaciones: p.observaciones, fecha: new Date().toISOString()
-    };
-    const { data, error } = await supabase.from('cobranzas').insert([nuevo]).select();
-    if (error) { console.error(error); return res.status(500).json({ error: error.message }); }
-    res.json({ mensaje: '✅ Pago registrado exitosamente.', data });
+    const ci = String(p.ci ?? '').trim();
+    if (!/^\d+$/.test(ci)) return res.status(400).json({ error: 'El CI debe ser numérico' });
+    const productoId = Number(p.productoId);
+    if (!Number.isInteger(productoId) || productoId <= 0) {
+        return res.status(400).json({ error: 'Selecciona un crédito válido antes de registrar el pago.' });
+    }
+    const monto = Number(p.cuota);
+    if (!Number.isFinite(monto) || monto <= 0) return res.status(400).json({ error: 'Monto de pago inválido' });
+    if (!p.estadoCuota || !String(p.estadoCuota).trim()) {
+        return res.status(400).json({ error: 'Estado de cuota obligatorio' });
+    }
+
+    // M-03: número, id, fecha y datos del cliente/producto se generan en la
+    // base bajo bloqueo. El payload del navegador no decide ninguno de ellos.
+    const { data, error } = await supabase.rpc('v_guardar_recibo', {
+        p_producto_id: productoId,
+        p_ci: ci,
+        p_cuota: monto,
+        p_mes: p.mes ?? null,
+        p_estado_cuota: String(p.estadoCuota).trim(),
+        p_monto_literal: p.montoLiteral ?? null,
+        p_observaciones: p.observaciones ?? ''
+    });
+    if (error) {
+        if (/Crédito no encontrado/i.test(error.message || '')) {
+            return res.status(404).json({ error: 'No encontrado' });
+        }
+        if (error.code === 'P0001') return res.status(400).json({ error: error.message });
+        if (error.code === '23505') {
+            return res.status(409).json({ error: 'El número de recibo ya existe. Intenta registrar nuevamente.' });
+        }
+        console.error('Error guardando recibo:', error.message);
+        return res.status(500).json({ error: 'Error al guardar el pago' });
+    }
+    if (!data || !data.num_recibo) return res.status(500).json({ error: 'Error al guardar el pago' });
+    res.json({
+        mensaje: `✅ Pago registrado exitosamente. Recibo N° ${data.num_recibo}.`,
+        data: [data],
+        recibo: data
+    });
 });
 
 app.get('/historial/:ci', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {

@@ -83,6 +83,7 @@ test('Créditos UI: no permite registrar otro pago cuando el saldo ya es cero', 
   const app = cargarApp();
   app.ejecutar(`
     clienteCargadoCI = '7000002';
+    productoSeleccionadoId = 7002;
     datosClienteActual = { montoTotal: 3900 };
     historialCompleto = [{ cuota: 3900, estadoCuota: 'CUOTA INICIAL' }];
   `);
