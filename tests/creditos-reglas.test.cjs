@@ -20,6 +20,7 @@ const token = 'token-super-de-prueba';
 
 let db;
 let updates;
+let rpcCalls;
 
 function crearProducto(overrides = {}) {
   return Object.assign({
@@ -55,6 +56,7 @@ function resetDb({ productos = [], aportes = [], retiros = [] } = {}) {
     cobranzas: []
   };
   updates = [];
+  rpcCalls = [];
 }
 
 function ejecutar(state) {
@@ -85,6 +87,62 @@ function ejecutar(state) {
   throw new Error('Operación simulada no soportada: ' + state.operacion);
 }
 
+function simularRpcActualizarCliente(p) {
+  const actual = db.productos.find(x => String(x.id) === String(p.p_id));
+  if (!actual) {
+    return { data: null, error: { message: 'Cliente no encontrado', code: 'P0001' } };
+  }
+  const errorPlan = validarPlanCredito({
+    montoTotal: p.p_monto_total,
+    cuotaInicial: p.p_cuota_inicial,
+    cuotaMonto: p.p_cuota_monto,
+    totalCuotas: p.p_total_cuotas
+  });
+  if (errorPlan) return { data: null, error: { message: errorPlan, code: 'P0001' } };
+  if (Number(p.p_monto_total) < Number(p.p_precio_costo_bruto)) {
+    return { data: null, error: { message: 'Monto debe ser mayor a costo', code: 'P0001' } };
+  }
+
+  const suma = (filas, campo) => filas.reduce((s, f) => s + Number(f[campo] || 0), 0);
+  let pool;
+  if (p.p_origen_capital === 'Capital Abonado') {
+    pool = suma(db.capital_aportes, 'monto');
+  } else {
+    pool = suma(db.productos, 'ganancia') - suma(db.retiros_ganancias, 'monto');
+  }
+  const usado = suma(db.productos.filter(x => x.origen_capital === p.p_origen_capital), 'capital_utilizado');
+  const disponible = pool - usado;
+  const requerido = capitalRequerido(
+    actual.capital_utilizado, p.p_precio_costo_bruto, actual.origen_capital, p.p_origen_capital
+  );
+  if (requerido > 0 && disponible + 0.000001 < requerido) {
+    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Ganancia';
+    return {
+      data: null,
+      error: {
+        message: `${etiqueta} insuficiente (disponible: ${disponible.toFixed(2)}, requerido: ${requerido.toFixed(2)})`,
+        code: 'P0001'
+      }
+    };
+  }
+
+  Object.assign(actual, {
+    precio_costo_bruto: p.p_precio_costo_bruto,
+    monto_total: p.p_monto_total,
+    origen_capital: p.p_origen_capital,
+    ganancia: Number(p.p_monto_total) - Number(p.p_precio_costo_bruto),
+    capital_utilizado: p.p_precio_costo_bruto,
+    telefono: p.p_telefono,
+    total_cuotas: p.p_total_cuotas,
+    cuota_monto: p.p_cuota_monto,
+    cuota_inicial: p.p_cuota_inicial,
+    fecha_inicio: p.p_fecha_inicio,
+    fecha_fin: p.p_fecha_fin
+  });
+  updates.push({ tabla: 'productos', cantidad: 1, cambio: { ...actual } });
+  return { data: { ...actual }, error: null };
+}
+
 const fakeSupabase = {
   from(tabla) {
     const state = { tabla, operacion: 'select', filtros: [], single: false, payload: null };
@@ -97,6 +155,11 @@ const fakeSupabase = {
       then(resolve, reject) { return Promise.resolve().then(() => ejecutar(state)).then(resolve, reject); }
     };
     return q;
+  },
+  async rpc(nombre, args) {
+    rpcCalls.push({ nombre, args: { ...args } });
+    if (nombre === 'v_actualizar_cliente') return simularRpcActualizarCliente(args);
+    return { data: null, error: { message: 'RPC simulada desconocida: ' + nombre, code: 'P0001' } };
   },
   auth: {
     async getUser(valor) {
@@ -257,6 +320,10 @@ test('A-02: el cambio de origen se permite cuando el nuevo origen sí tiene resp
   assert.equal(r.status, 200, JSON.stringify(r.datos));
   assert.equal(db.productos[0].origen_capital, 'Capital Abonado');
   assert.equal(updates.length, 1);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].nombre, 'v_actualizar_cliente');
+  assert.equal(rpcCalls[0].args.p_id, 7103);
+  assert.equal(rpcCalls[0].args.p_origen_capital, 'Capital Abonado');
 });
 
 test('A-02: con el mismo origen solo exige el aumento de costo', async () => {
@@ -274,6 +341,15 @@ test('A-02: con el mismo origen solo exige el aumento de costo', async () => {
   assert.equal(r.status, 400, JSON.stringify(r.datos));
   assert.match(r.datos.error, /Capital insuficiente.*requerido: 300\.00/i);
   assert.equal(updates.length, 0);
+});
+
+test('A-02: editar solo datos no financieros no se bloquea por un déficit histórico', async () => {
+  resetDb({ productos: [crearProducto({ id: 7107 })] }); // sin aportes: el disponible actual es negativo
+  const r = await api('PUT', '/actualizar-cliente/7107', { telefono: '71111111' });
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  assert.equal(db.productos[0].telefono, '71111111');
+  assert.equal(rpcCalls[0].args.p_precio_costo_bruto, 2500);
+  assert.equal(rpcCalls[0].args.p_origen_capital, 'Capital Abonado');
 });
 
 test('Edición: actualiza cuota inicial, plan y fechas en vez de ignorarlos', async () => {

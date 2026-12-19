@@ -950,3 +950,22 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Por HTTP, `/js/app.js` ya contiene `fechaLocalISO` y `horaLocalHHMM`; `/js/ventas.js` usa `timeZone: 'America/La_Paz'`. Ya no quedan conversiones de “hoy” con `toISOString().split('T')[0]` en `app.js`.
 - Prueba con un recibo cuya `fecha` UTC cae entre las 00:00 y las 03:59: el enlace firmado de producción devuelve 200 y muestra la fecha/hora de Bolivia esperada (día anterior). Antes del despliegue se veía la hora UTC cruda.
 - No se modificaron datos ni esquema en esta corrección. Pendiente: prueba autenticada en navegador de filtros de deudores, reportes y retiros; y verificación contractual de fechas históricas de inicio/fin de créditos.
+
+## Actualización 2026-12-19 — A-02: edición de crédito con control de capital atómico
+
+### Qué se cambió
+- Se creó en Supabase la RPC `public.v_actualizar_cliente`, con `SECURITY DEFINER`, `search_path=public`, y ejecución restringida a `service_role` (revocada a `PUBLIC`, `anon` y `authenticated`). Código de la migración: `correcciones/A-02/migracion.sql`; rollback: `correcciones/A-02/reversion.sql`; explicación: `correcciones/A-02/LEEME.md`.
+- La RPC valida el plan (última cuota ajustable por redondeo, sin planes negativos), toma un bloqueo global (`pg_advisory_xact_lock(837462915)`), bloquea la fila del crédito y calcula la disponibilidad desde los datos de la base. Cambiar de origen exige respaldar el **costo completo** en el origen nuevo; mantener el origen exige solo el aumento sobre el costo ya utilizado. Permite cambiar teléfono u otros datos sin bloquear un crédito que ya venía con déficit si no aumenta el uso de capital.
+- `PUT /actualizar-cliente/:id` ya no calcula disponibilidad ni hace un `UPDATE` directo: completa los campos omitidos para mantener la API parcial, valida el plan como primera barrera y llama a `v_actualizar_cliente`. Un error de negocio de la RPC (código `P0001`) responde 400; “Cliente no encontrado” responde 404; los errores inesperados no exponen detalle y responden 500.
+- Las pruebas de servidor simulan la RPC y verifican parámetros, rechazos y edición no financiera. `npm test` → **54/54**.
+
+### Verificación en la base real
+- Respaldo previo verificado: `_backup_auditoria-20261219-152013/pre-a02.json` (SHA-256 en `pre-a02-manifest.json`); la RPC no existía.
+- Antes de aplicarla se ejecutó dentro de `BEGIN ... ROLLBACK`: compiló, cumplió metadatos/ACL, rechazó plan imposible, ambos cambios de origen sin respaldo, ambos aumentos de costo sin respaldo y fecha invertida; aceptó ambos cambios de origen con respaldo y una edición de teléfono con déficit histórico. Tras el rollback no quedaron función ni productos de prueba.
+- Aplicada en una transacción el 2026-12-19. Se verificó que `productos`, `capital_aportes` y `retiros_ganancias` no cambiaron respecto del respaldo. Evidencia: `_backup_auditoria-20261219-152013/a02-aplicacion.json`.
+- Prueba de bloqueo real: una conexión mantuvo el advisory lock y una segunda llamada a la RPC, con `lock_timeout=500ms`, falló con código `55P03`; no se guardaron datos.
+
+### Límites
+- A-02 queda corregido para el cambio de origen y la edición concurrente de créditos. El alta (`/agregar-cliente`) y los retiros (`/retirar-ganancia`) todavía usan su comprobación separada y no comparten este bloqueo; conviene extender el mismo patrón transaccional a esas rutas en un cambio posterior.
+- La RPC conserva la definición actual de “ganancia disponible” (utilidad esperada menos reinversiones y retiros); la política contable de esa utilidad sigue pendiente. No se modificaron los datos de créditos, saldos, fechas ni retiros.
+- Pendiente tras publicar: confirmar por HTTP/autenticado que Render usa la RPC y que un error de negocio llega como 400; no se hizo una edición real de producción para probar.

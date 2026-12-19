@@ -10,7 +10,7 @@ const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
-const { validarPlanCredito, capitalRequerido } = require('./lib/creditos');
+const { validarPlanCredito } = require('./lib/creditos');
 const {
     interpretarUTC, normalizarUTC, fechaLocalISO, partesFechaLocal, rangoMesLocal
 } = require('./lib/fechas');
@@ -464,30 +464,32 @@ app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), a
         montoTotal: nM, cuotaInicial: nCuotaInicial, cuotaMonto: nCuotaMonto, totalCuotas: nTotalCuotas
     });
     if (errorPlan) return res.status(400).json({ error: errorPlan });
-    // A-02: si cambia el origen hay que respaldar el costo completo con el
-    // nuevo origen, no solo el aumento. Si el origen no cambia, se valida el
-    // aumento (el costo actual ya estaba descontado del disponible).
-    const requerido = capitalRequerido(cA, nC, oA, nO);
-    if (requerido > 0) {
-        const d = nO === 'Capital Abonado' ? await getCapitalDisponible() : await getGananciaDisponible();
-        if (d + 0.000001 < requerido) {
-            const etiqueta = nO === 'Capital Abonado' ? 'Capital' : 'Ganancia';
-            return res.status(400).json({
-                error: `${etiqueta} insuficiente (disponible: ${d.toFixed(2)}, requerido: ${requerido.toFixed(2)})`
-            });
-        }
-    }
     const nTel = telefono !== undefined ? String(telefono).trim() : (actual.telefono || '');
-    const upd = {
-        precio_costo_bruto: nC, monto_total: nM, origen_capital: nO,
-        ganancia: nG, capital_utilizado: nC,
-        telefono: nTel,
-        total_cuotas: nTotalCuotas, cuota_monto: nCuotaMonto, cuota_inicial: nCuotaInicial,
-        fecha_inicio: nFechaInicio, fecha_fin: nFechaFin
-    };
-    const { data, error } = await supabase.from('productos').update(upd).eq('id', id).select();
-    if (error) return res.status(500).json({ error: error.message });
-    res.json({ mensaje: '✅ Actualizado.', producto: mapearProducto(data[0]) });
+    // A-02: la disponibilidad de capital, su bloqueo y la actualización se
+    // hacen juntos dentro de la RPC. Si cambia el origen, la función exige
+    // respaldo por el costo completo; si no cambia, solo por el aumento.
+    const { data, error } = await supabase.rpc('v_actualizar_cliente', {
+        p_id: id,
+        p_precio_costo_bruto: nC,
+        p_monto_total: nM,
+        p_origen_capital: nO,
+        p_telefono: nTel,
+        p_total_cuotas: nTotalCuotas,
+        p_cuota_monto: nCuotaMonto,
+        p_cuota_inicial: nCuotaInicial,
+        p_fecha_inicio: nFechaInicio,
+        p_fecha_fin: nFechaFin
+    });
+    if (error) {
+        if (/Cliente no encontrado/i.test(error.message || '')) {
+            return res.status(404).json({ error: 'No encontrado' });
+        }
+        if (error.code === 'P0001') return res.status(400).json({ error: error.message });
+        console.error('Error actualizando cliente:', error.message);
+        return res.status(500).json({ error: 'Error al actualizar el cliente' });
+    }
+    if (!data) return res.status(500).json({ error: 'Error al actualizar el cliente' });
+    res.json({ mensaje: '✅ Actualizado.', producto: mapearProducto(data) });
 });
 
 
