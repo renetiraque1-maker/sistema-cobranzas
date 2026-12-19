@@ -830,7 +830,7 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Verificación en producción
 - Fix WhatsApp (link al /verificar) — pendiente
 
-## Actualización 2026-12-19 — M-01 y M-02 corregidos (local, pendiente publicar)
+## Actualización 2026-12-19 — M-01 y M-02 corregidos y publicados (`f9971a6`)
 
 ### M-01 — Controles de Ventas que no hacían nada
 - Causa: `public/ventas.html` llamaba por `onclick`/`oninput` a `window.ventasCargarHistorial`, `ventasCargarInventario` y `ventasCargarReportes`, funciones que no existían en `public/js/ventas.js`.
@@ -842,11 +842,13 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Arreglo: una línea, `if (req.user.role === 'USUARIO')`. No cambian las reglas de anulación.
 - Pruebas: `tests/m02-anulaciones.test.cjs` (8), router real y Supabase simulado. Antes 4 fallaban con 500 (USUARIO, VENTAS fuera de ventana, venta pagada y venta ya anulada); ahora todas pasan: 403 con mensaje y sin RPC; permitidos 200; otro vendedor 403; venta inexistente 404.
 
-### Verificación local
+### Verificación y publicación
 - `npm test` (nuevo script en `package.json`) → 10/10.
 - `node --check` de los 5 archivos activos → OK.
 - `node correcciones/C-01/pruebas-router.cjs` → 7/7.
 - Sin cambios en Supabase ni en datos reales.
-- Pendiente: commit + push (el push a `main` despliega en Render) y prueba en producción.
+- Publicado: commit `f9971a6` en `main`; `git push origin main` completó sin errores.
+- Producción: `https://sistema-cobranzas-gy7v.onrender.com/ventas.html` y `/js/ventas.js` respondieron HTTP 200. El HTML contiene `btnFiltrarHistorial` y `btnActualizarReportes` y ya no tiene `window.ventasCargarHistorial()`; el JS contiene `initControlesVentas`. Verificado por HTTP, sin sesión.
+- Pendiente: prueba funcional autenticada en navegador (los tres controles y una anulación permitida/denegada). No se hicieron escrituras en Supabase.
 - Nota: `correcciones/C-01/verificar.ps1` fija el hash de `routes/ventas.js` de C-01; con M-02 ese hash cambia y el script ya no sirve tal cual. Sus pruebas de router siguen pasando.
 - Nota: el fix de cuotas ya está en el commit `5be930d` en `origin/main`; sigue pendiente su prueba funcional en producción.
