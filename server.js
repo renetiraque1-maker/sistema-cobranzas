@@ -271,29 +271,31 @@ app.post('/agregar-cliente', authenticate, authorize(['SUPER_USUARIO']), async (
         : Number(p.cuotaInicial);
     const errorPlan = validarPlanCredito({ montoTotal, cuotaInicial, cuotaMonto, totalCuotas });
     if (errorPlan) return res.status(400).json({ error: errorPlan });
-    const ganancia = montoTotal - costo;
-    if (p.origenCapital === 'Capital Abonado') {
-        if ((await getCapitalDisponible()) < costo)
-            return res.status(400).json({ error: 'Capital insuficiente' });
-    } else {
-        if ((await getGananciaDisponible()) < costo)
-            return res.status(400).json({ error: 'Ganancia insuficiente' });
+    // A-02: disponibilidad, bloqueo y alta se hacen juntos dentro de la RPC.
+    const { data, error } = await supabase.rpc('v_crear_cliente_con_capital', {
+        p_ci: String(p.ci).trim(),
+        p_cliente: p.cliente ?? null,
+        p_direccion: p.direccion ?? null,
+        p_equipo: p.equipo ?? null,
+        p_telefono: p.telefono ?? null,
+        p_marca_modelo: p.marcaModelo ?? null,
+        p_imei: p.imei ?? null,
+        p_total_cuotas: totalCuotas,
+        p_fecha_inicio: p.fechaInicio || null,
+        p_fecha_fin: p.fechaFin || null,
+        p_cuota_monto: cuotaMonto,
+        p_cuota_inicial: cuotaInicial,
+        p_monto_total: montoTotal,
+        p_precio_costo_bruto: costo,
+        p_origen_capital: p.origenCapital
+    });
+    if (error) {
+        if (error.code === 'P0001') return res.status(400).json({ error: error.message });
+        console.error('Error creando cliente:', error.message);
+        return res.status(500).json({ error: 'Error al registrar el cliente' });
     }
-    const nuevo = {
-        id: Date.now(), ci: p.ci, cliente: p.cliente, direccion: p.direccion,
-        equipo: p.equipo,
-        telefono: p.telefono, marca_modelo: p.marcaModelo, imei: p.imei,
-        telefono: p.telefono,
-        total_cuotas: totalCuotas,
-        fecha_inicio: p.fechaInicio || null, fecha_fin: p.fechaFin || null,
-        cuota_monto: cuotaMonto, cuota_inicial: cuotaInicial, monto_total: montoTotal,
-        activo: true, fecha_registro: new Date().toISOString(),
-        precio_costo_bruto: costo, ganancia, origen_capital: p.origenCapital,
-        capital_utilizado: costo
-    };
-    const { error } = await supabase.from('productos').insert([nuevo]);
-    if (error) return res.status(500).json({ error: error.message });
-    res.json({ mensaje: '✅ Registrado.', producto: mapearProducto(nuevo) });
+    if (!data) return res.status(500).json({ error: 'Error al registrar el cliente' });
+    res.json({ mensaje: '✅ Registrado.', producto: mapearProducto(data) });
 });
 
 app.delete('/eliminar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
@@ -400,16 +402,22 @@ app.post('/retirar-ganancia', authenticate, authorize(['SUPER_USUARIO']), async 
     const { persona_recibe, monto, fecha, hora, observacion } = req.body;
     if (!persona_recibe || !monto || isNaN(monto) || parseFloat(monto) <= 0 || !fecha || !hora)
         return res.status(400).json({ error: 'Campos inválidos' });
-    const disp = await getGananciaDisponible();
-    if (disp < parseFloat(monto)) return res.status(400).json({ error: 'Ganancia insuficiente' });
-    const codigo = `RET-${fecha.replace(/-/g,'')}-${String(Math.floor(Math.random()*10000)).padStart(4,'0')}`;
-    const nuevo = {
-        codigo_unico: codigo, persona_recibe: persona_recibe.trim(), monto: parseFloat(monto),
-        fecha, hora, observacion: observacion || '', created_at: new Date().toISOString()
-    };
-    const { data, error } = await supabase.from('retiros_ganancias').insert([nuevo]).select();
-    if (error) return res.status(500).json({ error: error.message });
-    res.json({ mensaje: '✅ Retiro registrado.', retiro: data[0], saldoAntes: disp, saldoDespues: disp - parseFloat(monto) });
+    // A-02: el disponible se recalcula y el retiro se inserta en la misma
+    // transacción que el bloqueo de capital y el resto de operaciones.
+    const { data, error } = await supabase.rpc('v_retirar_ganancia', {
+        p_persona_recibe: String(persona_recibe).trim(),
+        p_monto: parseFloat(monto),
+        p_fecha: fecha,
+        p_hora: hora,
+        p_observacion: observacion || ''
+    });
+    if (error) {
+        if (error.code === 'P0001') return res.status(400).json({ error: error.message });
+        console.error('Error registrando retiro:', error.message);
+        return res.status(500).json({ error: 'Error al registrar el retiro' });
+    }
+    if (!data || !data.retiro) return res.status(500).json({ error: 'Error al registrar el retiro' });
+    res.json({ mensaje: '✅ Retiro registrado.', retiro: data.retiro, saldoAntes: data.saldoAntes, saldoDespues: data.saldoDespues });
 });
 
 // ---------- ADMIN: CREAR USUARIO ----------

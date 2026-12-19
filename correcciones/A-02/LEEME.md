@@ -12,12 +12,18 @@ La RPC `v_actualizar_cliente` hace en una sola transacción:
 4. Calcula el disponible del origen nuevo/existente y exige el costo completo si cambia de origen, o solo el aumento si se mantiene.
 5. Actualiza el crédito y devuelve la fila como JSON.
 
-No se cambia la política de ganancia esperada que usa “Reinversión”; ese punto sigue siendo objeto de definición contable aparte. Tampoco se modifica el alta de créditos ni los retiros.
+La segunda parte, `migracion-alta-retiro.sql`, crea:
+
+- `v_crear_cliente_con_capital`: valida el plan, bloquea, comprueba el capital del origen y crea el crédito (con ID generado bajo el bloqueo). La usa `POST /agregar-cliente`.
+- `v_retirar_ganancia`: bloquea, recalcula la ganancia disponible actual, valida el monto, genera el código único y registra el retiro. La usa `POST /retirar-ganancia`. Devuelve el retiro y los saldos antes/después que usa el PDF.
+
+Las tres RPC usan el mismo bloqueo global. No se cambia la política de ganancia esperada que usa “Reinversión”; ese punto sigue siendo objeto de definición contable aparte.
 
 ## Archivos
 
 - `migracion.sql`: crea/reemplaza la RPC, la comenta, restringe su ejecución a `service_role` (sin `PUBLIC`, `anon` ni `authenticated`) y recarga el esquema de PostgREST.
-- `reversion.sql`: elimina la función. **Ejecutar después de revertir el servidor**, porque si se quita la RPC mientras el backend la llama, las ediciones responden error.
+- `migracion-alta-retiro.sql`: agrega las RPC de alta y retiro con el mismo bloqueo.
+- `reversion.sql` y `reversion-alta-retiro.sql`: eliminan las funciones. **Ejecutar después de revertir el servidor**, porque si se quita una RPC mientras el backend la llama, las rutas responden error.
 
 ## Cómo aplicar
 

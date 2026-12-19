@@ -969,3 +969,23 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - A-02 queda corregido para el cambio de origen y la edición concurrente de créditos. El alta (`/agregar-cliente`) y los retiros (`/retirar-ganancia`) todavía usan su comprobación separada y no comparten este bloqueo; conviene extender el mismo patrón transaccional a esas rutas en un cambio posterior.
 - La RPC conserva la definición actual de “ganancia disponible” (utilidad esperada menos reinversiones y retiros); la política contable de esa utilidad sigue pendiente. No se modificaron los datos de créditos, saldos, fechas ni retiros.
 - Publicado: commit `654c5e5` en `main` y `origin/main`. La RPC fue aplicada **antes** del despliegue del servidor, por compatibilidad. Se comprobó desde el cliente Supabase del backend (PostgREST) que la función es visible y que un plan inválido devuelve error `P0001` con el mensaje controlado, sin cambiar datos. También se confirmó que las cuatro tablas del respaldo quedaron idénticas. No se hizo una edición autenticada desde producción; esa verificación funcional queda pendiente.
+
+## Actualización 2026-12-19 — A-02 segunda parte: alta y retiros bajo el mismo bloqueo
+
+### Qué se cambió
+- `correcciones/A-02/migracion-alta-retiro.sql` agrega dos RPC con el mismo bloqueo global (`pg_advisory_xact_lock(837462915)`) que `v_actualizar_cliente`:
+  - `v_crear_cliente_con_capital`: valida CI, montos, plan y fechas; calcula el capital/ganancia disponible del origen; inserta el crédito con ID generado dentro del bloqueo y devuelve la fila. La llama `POST /agregar-cliente`, que ya no hace control de saldo en JavaScript ni `INSERT` directo.
+  - `v_retirar_ganancia`: recalcula la ganancia disponible bajo el bloqueo, valida el monto, genera un código único con reintento si choca y registra el retiro. El id lo genera la columna identidad de `retiros_ganancias`. Devuelve `retiro`, `saldoAntes` y `saldoDespues`, la misma forma que espera el PDF. La llama `POST /retirar-ganancia`.
+- Ambas RPC son `SECURITY DEFINER`, `search_path=public`, con ejecución solo para `service_role`. El rollback está en `correcciones/A-02/reversion-alta-retiro.sql` y debe aplicarse después de revertir el servidor.
+- No cambia la fórmula de ganancia esperada ni la definición contable; solo se serializa el control y la escritura.
+- Las pruebas del servidor simulan las tres RPC. `npm test` → **57/57**.
+
+### Verificación en la base real
+- Respaldo previo: `_backup_auditoria-20261219-152013/pre-a02b.json` con su SHA-256; ninguna de las dos RPC existía.
+- Ensayo dentro de `BEGIN ... ROLLBACK`: 10 comprobaciones (ACL/metadatos, plan imposible, alta sin capital, alta en Reinversión con y sin disponible, alta en Capital con aporte temporal, retiro permitido, retiro excedido, monto inválido y CI no numérico). El primer ensayo detectó que `retiros_ganancias.id` es identidad generada y no acepta valor manual; se corrigió la RPC para dejar que la base lo genere. El ensayo corregido pasó y el rollback no dejó funciones ni filas.
+- Aplicada en una transacción. Se verificó que las tablas quedaron idénticas al respaldo. Prueba real de bloqueo: con una conexión reteniendo el advisory lock, las llamadas de alta y de retiro desde otra conexión agotaron `lock_timeout=500ms` con código `55P03`; no se guardaron datos.
+- Por PostgREST con `service_role` se confirmó que ambas RPC son visibles: un plan inválido devolvió `P0001` con el mensaje de plan, y un retiro de Bs 999,999,999 devolvió `Ganancia insuficiente (disponible: 766.14, requerido: 999999999.00)`. No se insertaron filas.
+
+### Límites
+- El control de capital ya es compartido por alta, edición y retiros. `/capital/aporte` no toma el bloqueo porque solo aumenta el capital; una carrera con un retiro/alta podría provocar un rechazo transitorio, no una sobreasignación.
+- La ganancia disponible sigue basada en ganancias esperadas; la política contable queda para definición del propietario/contador. Pendiente prueba autenticada de alta y retiro reales tras el despliegue.

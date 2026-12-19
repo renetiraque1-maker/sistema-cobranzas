@@ -143,6 +143,96 @@ function simularRpcActualizarCliente(p) {
   return { data: { ...actual }, error: null };
 }
 
+function sumaCampo(filas, campo) {
+  return filas.reduce((s, f) => s + Number(f[campo] || 0), 0);
+}
+
+function disponibleDeGanancia() {
+  return sumaCampo(db.productos, 'ganancia')
+    - sumaCampo(db.productos.filter(p => p.origen_capital === 'Reinversion'), 'capital_utilizado')
+    - sumaCampo(db.retiros_ganancias, 'monto');
+}
+
+function simularRpcCrearCliente(p) {
+  const errorPlan = validarPlanCredito({
+    montoTotal: p.p_monto_total,
+    cuotaInicial: p.p_cuota_inicial,
+    cuotaMonto: p.p_cuota_monto,
+    totalCuotas: p.p_total_cuotas
+  });
+  if (errorPlan) return { data: null, error: { message: errorPlan, code: 'P0001' } };
+  if (Number(p.p_monto_total) <= Number(p.p_precio_costo_bruto)) {
+    return { data: null, error: { message: 'Monto total debe ser mayor que costo', code: 'P0001' } };
+  }
+  const disponible = p.p_origen_capital === 'Capital Abonado'
+    ? sumaCampo(db.capital_aportes, 'monto')
+      - sumaCampo(db.productos.filter(x => x.origen_capital === 'Capital Abonado'), 'capital_utilizado')
+    : disponibleDeGanancia();
+  if (disponible + 0.000001 < Number(p.p_precio_costo_bruto)) {
+    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Ganancia';
+    return {
+      data: null,
+      error: {
+        message: `${etiqueta} insuficiente (disponible: ${disponible.toFixed(2)}, requerido: ${Number(p.p_precio_costo_bruto).toFixed(2)})`,
+        code: 'P0001'
+      }
+    };
+  }
+  const ids = db.productos.map(x => Number(x.id)).filter(Number.isFinite);
+  const nuevo = {
+    id: ids.length ? Math.max(...ids) + 1 : Date.now(),
+    ci: p.p_ci,
+    cliente: p.p_cliente,
+    direccion: p.p_direccion,
+    equipo: p.p_equipo,
+    telefono: p.p_telefono,
+    marca_modelo: p.p_marca_modelo,
+    imei: p.p_imei,
+    total_cuotas: p.p_total_cuotas,
+    fecha_inicio: p.p_fecha_inicio,
+    fecha_fin: p.p_fecha_fin,
+    cuota_monto: p.p_cuota_monto,
+    cuota_inicial: p.p_cuota_inicial,
+    monto_total: p.p_monto_total,
+    activo: true,
+    fecha_registro: new Date().toISOString(),
+    precio_costo_bruto: p.p_precio_costo_bruto,
+    ganancia: Number(p.p_monto_total) - Number(p.p_precio_costo_bruto),
+    origen_capital: p.p_origen_capital,
+    capital_utilizado: p.p_precio_costo_bruto
+  };
+  db.productos.push(nuevo);
+  return { data: { ...nuevo }, error: null };
+}
+
+function simularRpcRetirarGanancia(p) {
+  const disponible = disponibleDeGanancia();
+  const monto = Number(p.p_monto);
+  if (disponible + 0.000001 < monto) {
+    return {
+      data: null,
+      error: {
+        message: `Ganancia insuficiente (disponible: ${disponible.toFixed(2)}, requerido: ${monto.toFixed(2)})`,
+        code: 'P0001'
+      }
+    };
+  }
+  const ids = db.retiros_ganancias.map(x => Number(x.id)).filter(Number.isFinite);
+  const id = ids.length ? Math.max(...ids) + 1 : 1;
+  const retiro = {
+    id,
+    codigo_unico: 'RET-' + String(p.p_fecha).replace(/-/g, '') + '-' + String(1000 + id).padStart(4, '0'),
+    persona_recibe: String(p.p_persona_recibe).trim(),
+    monto,
+    fecha: p.p_fecha,
+    hora: p.p_hora,
+    observacion: p.p_observacion || '',
+    created_at: new Date().toISOString()
+  };
+  db.retiros_ganancias.push(retiro);
+  return { data: { retiro: { ...retiro }, saldoAntes: disponible, saldoDespues: disponible - monto }, error: null };
+}
+
 const fakeSupabase = {
   from(tabla) {
     const state = { tabla, operacion: 'select', filtros: [], single: false, payload: null };
@@ -159,6 +249,8 @@ const fakeSupabase = {
   async rpc(nombre, args) {
     rpcCalls.push({ nombre, args: { ...args } });
     if (nombre === 'v_actualizar_cliente') return simularRpcActualizarCliente(args);
+    if (nombre === 'v_crear_cliente_con_capital') return simularRpcCrearCliente(args);
+    if (nombre === 'v_retirar_ganancia') return simularRpcRetirarGanancia(args);
     return { data: null, error: { message: 'RPC simulada desconocida: ' + nombre, code: 'P0001' } };
   },
   auth: {
@@ -262,6 +354,9 @@ test('Alta: guarda la cuota inicial real y la devuelve mapeada', async () => {
   assert.equal(db.productos[0].cuota_monto, 300);
   assert.equal(db.productos[0].total_cuotas, 10);
   assert.equal(r.datos.producto.cuotaInicial, 500);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].nombre, 'v_crear_cliente_con_capital');
+  assert.equal(rpcCalls[0].args.p_cuota_inicial, 500);
 });
 
 test('Alta: rechaza un plan cuyas cuotas superan el saldo y no inserta nada', async () => {
@@ -272,6 +367,16 @@ test('Alta: rechaza un plan cuyas cuotas superan el saldo y no inserta nada', as
   assert.equal(r.status, 400);
   assert.match(r.datos.error, /supera el saldo/i);
   assert.equal(db.productos.length, 0, 'Un plan inválido no debe llegar a la base');
+});
+
+test('Alta: sin respaldo de capital la RPC rechaza y no inserta el crédito', async () => {
+  resetDb(); // sin aportes
+  const r = await api('POST', '/agregar-cliente', alta());
+  assert.equal(r.status, 400, JSON.stringify(r.datos));
+  assert.match(r.datos.error, /Capital insuficiente.*requerido: 2500\.00/i);
+  assert.equal(db.productos.length, 0);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].nombre, 'v_crear_cliente_con_capital');
 });
 
 test('A-02: Reinversion a Capital Abonado con costo igual exige el costo completo', async () => {
@@ -384,4 +489,31 @@ test('Edición: un plan inválido se rechaza aunque el costo y el origen no camb
   assert.match(r.datos.error, /supera el saldo/i);
   assert.equal(updates.length, 0);
   assert.equal(db.productos[0].total_cuotas, 10);
+});
+
+test('Retiros: registra por RPC, descuenta ganancia disponible y devuelve saldos antes/después', async () => {
+  resetDb({ productos: [crearProducto({ id: 7201 })] }); // ganancia 1000, sin retiros
+  const r = await api('POST', '/retirar-ganancia', {
+    persona_recibe: 'PERSONA DE PRUEBA', monto: '100', fecha: '2026-12-19', hora: '10:30', observacion: 'Prueba'
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  assert.equal(db.retiros_ganancias.length, 1);
+  assert.equal(Number(db.retiros_ganancias[0].monto), 100);
+  assert.match(db.retiros_ganancias[0].codigo_unico, /^RET-20261219-\d{4}$/);
+  assert.equal(Number(r.datos.saldoAntes), 1000);
+  assert.equal(Number(r.datos.saldoDespues), 900);
+  assert.equal(r.datos.retiro.persona_recibe, 'PERSONA DE PRUEBA');
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].nombre, 'v_retirar_ganancia');
+});
+
+test('Retiros: sin ganancia suficiente la RPC rechaza y no inserta nada', async () => {
+  resetDb({ productos: [crearProducto({ id: 7202 })] }); // disponible 1000
+  const r = await api('POST', '/retirar-ganancia', {
+    persona_recibe: 'PERSONA DE PRUEBA', monto: '1001', fecha: '2026-12-19', hora: '10:30', observacion: ''
+  });
+  assert.equal(r.status, 400, JSON.stringify(r.datos));
+  assert.match(r.datos.error, /Ganancia insuficiente.*requerido: 1001\.00/i);
+  assert.equal(db.retiros_ganancias.length, 0);
+  assert.equal(rpcCalls[0].nombre, 'v_retirar_ganancia');
 });
