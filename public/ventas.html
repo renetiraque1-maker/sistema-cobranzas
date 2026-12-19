@@ -93,7 +93,7 @@
             <div class="form-group"><label>Desde</label><input type="date" id="histDesde" /></div>
             <div class="form-group"><label>Hasta</label><input type="date" id="histHasta" /></div>
           </div>
-          <button class="btn btn-azul" onclick="window.ventasCargarHistorial()"><i class="fas fa-search"></i> Filtrar</button>
+          <button id="btnFiltrarHistorial" type="button" class="btn btn-azul"><i class="fas fa-search"></i> Filtrar</button>
         </div>
 
         <div id="rendicionesBox" class="card hidden">
@@ -123,7 +123,7 @@
             <h2 style="margin:0;"><i class="fas fa-boxes"></i> Inventario de Productos</h2>
             <button id="btnNuevoProd" class="btn btn-primary hidden" onclick="window.ventasAbrirModalProducto()"><i class="fas fa-plus"></i> Nuevo Producto</button>
           </div>
-          <div class="search-bar" style="margin-top:12px;"><input type="text" id="invSearch" placeholder="Buscar por nombre, SKU, marca..." oninput="window.ventasCargarInventario()" /></div>
+          <div class="search-bar" style="margin-top:12px;"><input type="text" id="invSearch" placeholder="Buscar por nombre, SKU, marca..." autocomplete="off" /></div>
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Mín.</th><th>Activo</th><th>Acciones</th></tr></thead>
@@ -140,7 +140,7 @@
             <div class="form-group"><label>Desde</label><input type="date" id="repDesde" /></div>
             <div class="form-group"><label>Hasta</label><input type="date" id="repHasta" /></div>
           </div>
-          <button class="btn btn-azul" onclick="window.ventasCargarReportes()"><i class="fas fa-sync-alt"></i> Actualizar</button>
+          <button id="btnActualizarReportes" type="button" class="btn btn-azul"><i class="fas fa-sync-alt"></i> Actualizar</button>
         </div>
         <div id="repStats" class="stats-grid"></div>
         <div class="card">

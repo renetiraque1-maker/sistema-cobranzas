@@ -775,3 +775,78 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - P4: Ajuste manual de stock con motivo (hoy solo mueve por ventas/anulaciones).
 - P4: Mover `.bak` de ventas a `_backups/` tras ≥ 1 día de estabilidad.
 - P4: Logo embebido base64 en PDF de venta (hoy usa cargarLogoPDF con /logoidn.png).
+## Actualización 2026-12-19 — FIX BUG "CUOTAS PAGADAS" (9/10 → 8/10) ✅
+
+### Bug confirmado
+- `actualizarResumenCliente()` L8: `const pagosRealizados = historialCompleto.length;`
+- Contaba CUOTA INICIAL como si fuera una cuota del crédito
+- Víctor: mostraba "9/10" (debería ser "8/10")
+- Carmen: mostraba "6/9" (debería ser "5/9")
+
+### Evidencia matemática
+- Contrato Víctor: Precio Crédito 3550.095 = 300 inicial + 3250.095 en 10 cuotas de 325
+- 10 cuotas del crédito (cláusula TERCERA) + inicial aparte
+- 9 pagos registrados = 1 inicial + 8 numeradas (N° 1-8)
+- Saldo 650.10 = 2 cuotas × 325 → faltan N° 9 y N° 10
+- "9/10" implicaba 1 cuota faltante pero saldo decía 2 → contradicción
+
+### Fix aplicado
+- Archivo: public/js/app.js
+- Backup: public/js/app.js.pre-fix-cuotas-2026-12-19T13-40-47.bak
+- Cambio único en L8 de actualizarResumenCliente:
+  * ANTES: `const pagosRealizados = historialCompleto.length;`
+  * DESPUÉS: `const pagosRealizados = historialCompleto.filter(h => { const estado = (h.estadoCuota || '').trim().toUpperCase(); return estado && estado !== 'CUOTA INICIAL'; }).length;`
+
+### Verificación post-fix
+- node -c: OK
+- pagosRealizados excluye CUOTA INICIAL ✅
+- totalCuotas sin cambio ✅
+- Display sin cambio (sigue usando `${pagosRealizados}/${totalCuotas}`) ✅
+- proximaCuota sin cambio (obtenerProximaCuota usa historialCompleto) ✅
+- obtenerProximaCuota(): función independiente, no depende de pagosRealizados ✅
+- fechaInicio: datosClienteActual.fechaInicio = 20 mayo 2026 (contrato)
+
+### Impacto esperado (Víctor)
+- CUOTAS PAGADAS: "9/10" → "8/10" ✅
+- Total Pagado: 2900 (sin cambio)
+- Saldo Pendiente: 650.10 (sin cambio)
+- Próxima Cuota: CUOTA N° 9 (sin cambio)
+- Estado: ✅ Al día (sin cambio — cuotasEsperadas=8, pagosRealizados=8, 8>=8)
+- Barra de progreso: 90% → 80% (más real)
+- PDF del Comprobante: lee del DOM → se actualiza automático
+
+### Edge cases (transparencia)
+- Cliente que solo pagó inicial: antes "1/10" → ahora "0/10" + badge "🔍 Sin pagos" (más correcto)
+- Cliente adelantado: sin impacto
+- Cliente atrasado: sin impacto (más preciso)
+
+### Prueba funcional (pendiente)
+- Local: verificar Víctor dice "8/10" + PDF dice "8/10"
+- Producción: verificar post-deploy
+
+### Pendientes
+- Prueba funcional en local
+- Commit + push + deploy
+- Verificación en producción
+- Fix WhatsApp (link al /verificar) — pendiente
+
+## Actualización 2026-12-19 — M-01 y M-02 corregidos (local, pendiente publicar)
+
+### M-01 — Controles de Ventas que no hacían nada
+- Causa: `public/ventas.html` llamaba por `onclick`/`oninput` a `window.ventasCargarHistorial`, `ventasCargarInventario` y `ventasCargarReportes`, funciones que no existían en `public/js/ventas.js`.
+- Arreglo: se quitaron los handlers inline de los tres controles; quedaron con `id="btnFiltrarHistorial"`, `id="invSearch"` y `id="btnActualizarReportes"`. `initControlesVentas()` en `public/js/ventas.js` los conecta con `addEventListener` a las funciones reales `cargarHistorial`, `cargarInventario` y `cargarReportes`.
+- Pruebas: `tests/m01-ventas-ui.test.cjs` (2). Antes fallaban (funciones inexistentes y botón sin listener); ahora pasan y verifican las llamadas a la API con sus filtros.
+
+### M-02 — Anulación devolvía 500 por `role` inexistente
+- Causa: `routes/ventas.js:440` usaba `role` en vez de `req.user.role`.
+- Arreglo: una línea, `if (req.user.role === 'USUARIO')`. No cambian las reglas de anulación.
+- Pruebas: `tests/m02-anulaciones.test.cjs` (8), router real y Supabase simulado. Antes 4 fallaban con 500 (USUARIO, VENTAS fuera de ventana, venta pagada y venta ya anulada); ahora todas pasan: 403 con mensaje y sin RPC; permitidos 200; otro vendedor 403; venta inexistente 404.
+
+### Verificación local
+- `npm test` (nuevo script en `package.json`) → 10/10.
+- `node --check` de los 5 archivos activos → OK.
+- `node correcciones/C-01/pruebas-router.cjs` → 7/7.
+- Sin cambios en Supabase ni en datos reales.
+- Pendiente: commit + push (el push a `main` despliega en Render) y prueba en producción.
+- Nota: `correcciones/C-01/verificar.ps1` fija el hash de `routes/ventas.js` de C-01; con M-02 ese hash cambia y el script ya no sirve tal cual. Sus pruebas de router siguen pasando.
+- Nota: el fix de cuotas ya está en el commit `5be930d` en `origin/main`; sigue pendiente su prueba funcional en producción.

@@ -437,7 +437,7 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       }
 
       if (!puedeAnular(req.user.role, venta)) {
-        if (role === 'USUARIO') {
+        if (req.user.role === 'USUARIO') {
           return res.status(403).json({ error: 'El rol USUARIO no puede anular ventas' });
         }
         if (esVentasRole(req.user.role)) {

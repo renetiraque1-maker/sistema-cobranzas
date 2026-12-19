@@ -101,6 +101,17 @@
     });
   }
 
+  // Controles que antes usaban onclick/oninput inline hacia window.ventasCargar*
+  // (funciones que no existian). Se conectan directo a las funciones reales.
+  function initControlesVentas() {
+    const btnFiltrarHistorial = $('btnFiltrarHistorial');
+    const invSearch = $('invSearch');
+    const btnActualizarReportes = $('btnActualizarReportes');
+    if (btnFiltrarHistorial) btnFiltrarHistorial.addEventListener('click', cargarHistorial);
+    if (invSearch) invSearch.addEventListener('input', cargarInventario);
+    if (btnActualizarReportes) btnActualizarReportes.addEventListener('click', cargarReportes);
+  }
+
   async function cargarProductosPOS() {
     try {
       const q = $('posSearch').value.trim();
@@ -643,6 +654,8 @@
     localStorage.removeItem('userRole'); localStorage.removeItem('userEmail');
     window.location.href = '/login';
   };
+
+  initControlesVentas();
 
   (async function init() {
     try {
