@@ -23,7 +23,8 @@
     cart: [],
     prodEditando: null,
     modoUpdate: false,
-    ventasCache: []
+    ventasCache: [],
+    inventario: []
   };
 
   const $ = (id) => document.getElementById(id);
@@ -110,6 +111,79 @@
     if (btnFiltrarHistorial) btnFiltrarHistorial.addEventListener('click', cargarHistorial);
     if (invSearch) invSearch.addEventListener('input', cargarInventario);
     if (btnActualizarReportes) btnActualizarReportes.addEventListener('click', cargarReportes);
+
+    const btnIrCobranzas = $('btnIrCobranzas');
+    if (btnIrCobranzas) btnIrCobranzas.addEventListener('click', () => { window.location.href = '/'; });
+    const btnSalirVentas = $('btnSalirVentas');
+    if (btnSalirVentas) btnSalirVentas.addEventListener('click', () => window.ventasLogout());
+    const posSearch = $('posSearch');
+    if (posSearch) posSearch.addEventListener('input', () => window.ventasBuscarProductos());
+    const btnConfirmarVenta = $('btnConfirmarVenta');
+    if (btnConfirmarVenta) btnConfirmarVenta.addEventListener('click', () => window.ventasConfirmar());
+    const btnLimpiarCarrito = $('btnLimpiarCarrito');
+    if (btnLimpiarCarrito) btnLimpiarCarrito.addEventListener('click', () => window.ventasLimpiarCarrito());
+    const btnNuevoProd = $('btnNuevoProd');
+    if (btnNuevoProd) btnNuevoProd.addEventListener('click', () => window.ventasAbrirModalProducto());
+
+    initAccionesVentas();
+  }
+
+  // C-02 / CSP: los HTML generados ya no usan onclick/onchange inline.
+  // Un solo listener delegado atiende los botones con data-ventas-accion.
+  function initAccionesVentas() {
+    document.addEventListener('click', function (evento) {
+      const objetivo = evento.target && evento.target.closest ? evento.target.closest('[data-ventas-accion]') : null;
+      if (!objetivo) return;
+      const accion = objetivo.getAttribute('data-ventas-accion');
+      const id = objetivo.getAttribute('data-id');
+      const num = objetivo.getAttribute('data-num') || '';
+      const total = Number(objetivo.getAttribute('data-total'));
+
+      if (accion === 'cerrar-modal') { cerrarModal(); return; }
+      if (accion === 'add-to-cart') { window.ventasAddToCart(id); return; }
+      if (accion === 'remove-from-cart') { window.ventasRemoveFromCart(Number(id)); return; }
+      if (accion === 'realizar-venta') { window.ventasRealizarVenta(total); return; }
+      if (accion === 'ver-detalle') { window.ventasVerDetalle(id); return; }
+      if (accion === 'pdf-venta') { window.ventasPDFVenta(id); return; }
+      if (accion === 'modal-aprobar') { window.ventasModalAprobar(id, num, total); return; }
+      if (accion === 'modal-anular') { window.ventasModalAnular(id); return; }
+      if (accion === 'modal-eliminar') { window.ventasModalEliminar(id, num); return; }
+      if (accion === 'aprobar-lote') {
+        const email = objetivo.getAttribute('data-email') || '';
+        const ids = (objetivo.getAttribute('data-ids') || '').split(',').filter(Boolean).map(Number);
+        window.ventasAprobarLote(email, ids, total);
+        return;
+      }
+      if (accion === 'aprobar-uno') { window.ventasAprobarUno(id); return; }
+      if (accion === 'confirmar-lote') {
+        const ids = (objetivo.getAttribute('data-ids') || '').split(',').filter(Boolean).map(Number);
+        window.ventasConfirmarLote(ids);
+        return;
+      }
+      if (accion === 'confirmar-eliminar') { window.ventasConfirmarEliminar(id); return; }
+      if (accion === 'confirmar-anular') { window.ventasConfirmarAnular(id); return; }
+      if (accion === 'sumar-stock-modal' || accion === 'editar-producto') {
+        const productos = state.inventario || [];
+        const producto = productos.find(p => String(p.id) === String(id));
+        if (!producto) return;
+        if (accion === 'sumar-stock-modal') window.ventasSumarStockModal(producto);
+        else window.ventasEditarProducto(producto);
+        return;
+      }
+      if (accion === 'guardar-sumar-stock') {
+        window.ventasGuardarSumarStock(id, Number(objetivo.getAttribute('data-stock')));
+        return;
+      }
+      if (accion === 'guardar-producto') { window.ventasGuardarProducto(id || null); return; }
+    });
+
+    document.addEventListener('change', function (evento) {
+      const objetivo = evento.target && evento.target.closest ? evento.target.closest('[data-ventas-cambio]') : null;
+      if (!objetivo) return;
+      if (objetivo.getAttribute('data-ventas-cambio') === 'cambiar-cant') {
+        window.ventasCambiarCant(Number(objetivo.getAttribute('data-idx')), objetivo.value);
+      }
+    });
   }
 
   async function cargarProductosPOS() {
@@ -133,7 +207,7 @@
       if (stock <= 0) { tagClass = 'stock-cero'; tagText = 'Sin stock'; }
       else if (stock <= min) { tagClass = 'stock-bajo'; tagText = 'Stock bajo: ' + stock; }
       return `
-        <div class="prod-card" onclick="window.ventasAddToCart(${p.id})">
+        <div class="prod-card" data-ventas-accion="add-to-cart" data-id="${escapeHtml(p.id)}">
           <div class="p-sku" style="font-size:13px;font-weight:800;color:#0f4c5c;letter-spacing:0.5px;">${escapeHtml(p.codigo_sku || '')}</div>
           <div class="p-nombre">${escapeHtml(p.nombre)}</div>
           <div class="p-meta">${escapeHtml(p.categoria || '')}${p.marca ? ' · ' + escapeHtml(p.marca) : ''}</div>
@@ -152,16 +226,16 @@
     let total = 0;
     tbody.innerHTML = state.cart.map((it, idx) => {
       const sub = it.cantidad * it.precio_unitario; total += sub;
-      return `<tr><td>${escapeHtml(it.nombre)}</td><td><input type="number" min="1" max="${it.stock_max}" value="${it.cantidad}" class="qty" onchange="window.ventasCambiarCant(${idx}, this.value)" /></td><td>${fmtBs(it.precio_unitario)}</td><td>${fmtBs(sub)}</td><td><button class="btn btn-rojo btn-sm" onclick="window.ventasRemoveFromCart(${idx})">×</button></td></tr>`;
+      return `<tr><td>${escapeHtml(it.nombre)}</td><td><input type="number" min="1" max="${it.stock_max}" value="${it.cantidad}" class="qty" data-ventas-cambio="cambiar-cant" data-idx="${idx}" /></td><td>${fmtBs(it.precio_unitario)}</td><td>${fmtBs(sub)}</td><td><button type="button" class="btn btn-rojo btn-sm" data-ventas-accion="remove-from-cart" data-id="${idx}">×</button></td></tr>`;
     }).join('');
     $('cartTotal').textContent = fmtBs(total);
   }
 
   window.ventasAddToCart = function (productoId) {
-    const p = state.productos.find(x => x.id === productoId);
+    const p = state.productos.find(x => String(x.id) === String(productoId));
     if (!p) return;
     if (Number(p.stock) <= 0) { toast('Sin stock para ' + p.nombre, 'err'); return; }
-    const existing = state.cart.find(x => x.producto_id === productoId);
+    const existing = state.cart.find(x => String(x.producto_id) === String(productoId));
     if (existing) {
       if (existing.cantidad + 1 > Number(p.stock)) { toast('No hay más stock disponible', 'err'); return; }
       existing.cantidad++;
@@ -210,8 +284,8 @@
       <div class="form-group"><label>Pago recibido del cliente *</label><input type="number" id="pagoRecibido" step="0.01" min="0" placeholder="0.00" style="font-size:22px;font-weight:700;text-align:center;" autofocus /></div>
       <div id="cambioBox" style="padding:14px;border-radius:10px;text-align:center;font-size:15px;min-height:50px;background:#f1f5f9;color:#64748b;font-weight:600;">Ingresa el pago recibido</div>
       <div class="modal-actions" style="margin-top:16px;">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-primary" id="btnRealizarVenta" disabled onclick="window.ventasRealizarVenta(${total.toFixed(2)})"><i class="fas fa-check-circle"></i> Realizar Venta</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-primary" id="btnRealizarVenta" disabled data-ventas-accion="realizar-venta" data-total="${total.toFixed(2)}"><i class="fas fa-check-circle"></i> Realizar Venta</button>
       </div>
     `);
     const inp = $('pagoRecibido'), box = $('cambioBox'), btn = $('btnRealizarVenta');
@@ -255,9 +329,9 @@
           Estado: PENDIENTE DE RENDICIÓN · El dinero queda en tu poder hasta rendirlo al dueño/admin
         </div>
         <div class="modal-actions">
-          <button class="btn btn-azul" onclick="window.ventasVerDetalle(${r.venta_id})">Ver detalle</button>
-          <button class="btn btn-primary" onclick="window.ventasPDFVenta(${r.venta_id})"><i class="fas fa-file-pdf"></i> PDF</button>
-          <button class="btn btn-azul" onclick="cerrarModal()">Cerrar</button>
+          <button class="btn btn-azul" data-ventas-accion="ver-detalle" data-id="${r.venta_id}">Ver detalle</button>
+          <button class="btn btn-primary" data-ventas-accion="pdf-venta" data-id="${r.venta_id}"><i class="fas fa-file-pdf"></i> PDF</button>
+          <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cerrar</button>
         </div>
       `);
       state.cart = []; renderCart();
@@ -310,13 +384,13 @@
           <td>${escapeHtml(v.cliente_nombre)}${v.cliente_ci ? ' <small style="color:#64748b;">(' + escapeHtml(v.cliente_ci) + ')</small>' : ''}</td>
           <td>${escapeHtml(vendedor)}</td>
           <td>${fmtBs(v.total)}</td>
-          <td><span class="estado-tag estado-${v.estado}">${v.estado}</span></td>
+          <td><span class="estado-tag estado-${escapeHtml(v.estado || '')}">${escapeHtml(v.estado || '')}</span></td>
           <td>
-            <button class="btn btn-azul btn-sm" onclick="window.ventasVerDetalle(${v.id})">Ver</button>
-            ${v.estado === 'pendiente' && admin ? `<button class="btn btn-primary btn-sm" onclick="window.ventasModalAprobar(${v.id}, '${escapeHtml(v.numero_venta)}', ${Number(v.total)})">Aprobar</button>` : ''}
-            ${v.puede_anular ? `<button class="btn btn-rojo btn-sm" onclick="window.ventasModalAnular(${v.id})">Anular</button>` : ''}
-            ${superR ? `<button class="btn btn-rojo btn-sm" style="background:#7f1d1d;" onclick="window.ventasModalEliminar(${v.id}, '${escapeHtml(v.numero_venta)}')">Eliminar</button>` : ''}
-            <button class="btn btn-azul btn-sm" onclick="window.ventasPDFVenta(${v.id})">PDF</button>
+            <button class="btn btn-azul btn-sm" data-ventas-accion="ver-detalle" data-id="${v.id}">Ver</button>
+            ${v.estado === 'pendiente' && admin ? `<button class="btn btn-primary btn-sm" data-ventas-accion="modal-aprobar" data-id="${v.id}" data-num="${escapeHtml(v.numero_venta || '')}" data-total="${Number(v.total)}">Aprobar</button>` : ''}
+            ${v.puede_anular ? `<button class="btn btn-rojo btn-sm" data-ventas-accion="modal-anular" data-id="${v.id}">Anular</button>` : ''}
+            ${superR ? `<button class="btn btn-rojo btn-sm" style="background:#7f1d1d;" data-ventas-accion="modal-eliminar" data-id="${v.id}" data-num="${escapeHtml(v.numero_venta || '')}">Eliminar</button>` : ''}
+            <button class="btn btn-azul btn-sm" data-ventas-accion="pdf-venta" data-id="${v.id}">PDF</button>
           </td>
         </tr>`;
     }).join('');
@@ -343,7 +417,7 @@
           <strong>Vendedor:</strong> ${escapeHtml(g.email)}<br>
           <strong>${g.ids.length} venta(s) pendiente(s)</strong> · Total a rendir: <strong style="color:#059669;">${fmtBs(g.total)}</strong>
         </div>
-        <button class="btn btn-primary" onclick="window.ventasAprobarLote('${escapeHtml(g.email)}', [${g.ids.join(',')}], ${g.total})">
+        <button class="btn btn-primary" data-ventas-accion="aprobar-lote" data-email="${escapeHtml(g.email || '')}" data-ids="${g.ids.join(',')}" data-total="${g.total}">
           <i class="fas fa-check-double"></i> Rendir todas de ${escapeHtml(g.email)}
         </button>
       </div>
@@ -356,8 +430,8 @@
       <p>Venta <strong>${escapeHtml(num)}</strong> · Total <strong>${fmtBs(total)}</strong></p>
       <p style="color:#065f46;font-size:13px;">Al confirmar, se marca como PAGADA y queda registro de que vos la aprobaste.</p>
       <div class="modal-actions">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.ventasAprobarUno(${id})"><i class="fas fa-check"></i> Aprobar Rendición</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-primary" data-ventas-accion="aprobar-uno" data-id="${id}"><i class="fas fa-check"></i> Aprobar Rendición</button>
       </div>
     `);
   };
@@ -375,8 +449,8 @@
       <p><strong>${ids.length} venta(s)</strong> · Total <strong style="color:#059669;">${fmtBs(total)}</strong></p>
       <p style="color:#065f46;font-size:13px;">Todas pasarán a PAGADA y se registrará que vos recibiste el dinero.</p>
       <div class="modal-actions">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.ventasConfirmarLote([${ids.join(',')}])"><i class="fas fa-check-double"></i> Confirmar Rendición</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-primary" data-ventas-accion="confirmar-lote" data-ids="${ids.join(',')}"><i class="fas fa-check-double"></i> Confirmar Rendición</button>
       </div>
     `);
   };
@@ -395,8 +469,8 @@
       <p>Para confirmar, escribí <strong>ELIMINAR</strong> en el campo:</p>
       <div class="form-group"><input type="text" id="confirmarEliminar" placeholder="ELIMINAR" autocomplete="off" /></div>
       <div class="modal-actions">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-rojo" onclick="window.ventasConfirmarEliminar(${id})">Eliminar</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-rojo" data-ventas-accion="confirmar-eliminar" data-id="${id}">Eliminar</button>
       </div>
     `);
   };
@@ -418,13 +492,13 @@
         <h3>Venta ${escapeHtml(v.numero_venta)}</h3>
         <p><strong>Cliente:</strong> ${escapeHtml(v.cliente_nombre)} ${v.cliente_ci ? '(' + escapeHtml(v.cliente_ci) + ')' : ''}</p>
         <p><strong>Fecha:</strong> ${fmtFecha(v.fecha)}</p>
-        <p><strong>Estado:</strong> <span class="estado-tag estado-${v.estado}">${v.estado}</span></p>
+        <p><strong>Estado:</strong> <span class="estado-tag estado-${escapeHtml(v.estado || '')}">${escapeHtml(v.estado || '')}</span></p>
         <p><strong>Pagó con:</strong> ${fmtBs(v.pago_recibido)} · <strong>Cambio:</strong> ${fmtBs(v.cambio)}</p>
         <div class="table-wrap" style="margin-top:10px;"><table class="data-table"><thead><tr><th>Producto</th><th>Cant</th><th>Precio</th><th>Subtotal</th></tr></thead><tbody>${itemsHtml}</tbody></table></div>
         <p style="margin-top:10px;"><strong>Total:</strong> ${fmtBs(v.total)}</p>
         ${v.motivo_anulacion ? `<p style="margin-top:8px;color:#991b1b;"><strong>Motivo anulación:</strong> ${escapeHtml(v.motivo_anulacion)}</p>` : ''}
         ${v.fecha_aprobacion ? `<p style="color:#065f46;font-size:13px;"><strong>Rendida:</strong> ${fmtFecha(v.fecha_aprobacion)}</p>` : ''}
-        <div class="modal-actions"><button class="btn btn-primary" onclick="window.ventasPDFVenta(${v.id})">PDF</button><button class="btn btn-azul" onclick="cerrarModal()">Cerrar</button></div>
+        <div class="modal-actions"><button class="btn btn-primary" data-ventas-accion="pdf-venta" data-id="${v.id}">PDF</button><button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cerrar</button></div>
       `);
     } catch (e) { toast('Error: ' + e.message, 'err'); }
   };
@@ -435,8 +509,8 @@
       <p style="color:#991b1b;font-size:13px;">Esto restaurará el stock de los productos.</p>
       <div class="form-group"><label>Motivo *</label><input type="text" id="anularMotivo" placeholder="Motivo de anulación" /></div>
       <div class="modal-actions">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-rojo" onclick="window.ventasConfirmarAnular(${id})">Confirmar Anulación</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-rojo" data-ventas-accion="confirmar-anular" data-id="${id}">Confirmar Anulación</button>
       </div>
     `);
   };
@@ -456,6 +530,7 @@
       const q = $('invSearch').value.trim();
       const params = new URLSearchParams(); if (q) params.set('q', q);
       const rows = await api('/api/ventas/productos?' + params.toString());
+      state.inventario = rows;
       const tbody = $('invBody');
       const superR = esSuper();
       if (!rows.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;">Sin productos</td></tr>'; return; }
@@ -466,12 +541,12 @@
           <td>${escapeHtml(p.categoria || '-')}</td>
           <td>${escapeHtml(p.marca || '-')}</td>
           <td>${fmtBs(p.precio_venta)}</td>
-          <td>${p.stock}</td>
-          <td>${p.stock_minimo}</td>
+          <td>${escapeHtml(p.stock)}</td>
+          <td>${escapeHtml(p.stock_minimo)}</td>
           <td>${p.activo ? 'Sí' : 'No'}</td>
           <td>${superR ? `
-            <button class="btn btn-primary btn-sm" onclick='window.ventasSumarStockModal(${JSON.stringify(p)})'>+ Stock</button>
-            <button class="btn btn-azul btn-sm" onclick='window.ventasEditarProducto(${JSON.stringify(p)})'>Editar</button>` : '-'}</td>
+            <button class="btn btn-primary btn-sm" data-ventas-accion="sumar-stock-modal" data-id="${escapeHtml(p.id)}">+ Stock</button>
+            <button class="btn btn-azul btn-sm" data-ventas-accion="editar-producto" data-id="${escapeHtml(p.id)}">Editar</button>` : '-'}</td>
         </tr>`).join('');
     } catch (e) { toast('Error inventario: ' + e.message, 'err'); }
   }
@@ -489,8 +564,8 @@
       <div class="form-group"><label>Cantidad a sumar *</label><input type="number" id="sumarCantidad" min="1" value="1" autofocus /></div>
       <div id="stockPreview" style="background:#ecfdf5;border-radius:10px;padding:12px;text-align:center;font-weight:700;color:#065f46;">Stock nuevo será: ${Number(p.stock) + 1}</div>
       <div class="modal-actions">
-        <button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.ventasGuardarSumarStock(${p.id}, ${Number(p.stock)})">Sumar Stock</button>
+        <button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button>
+        <button class="btn btn-primary" data-ventas-accion="guardar-sumar-stock" data-id="${escapeHtml(p.id)}" data-stock="${Number(p.stock)}">Sumar Stock</button>
       </div>
     `);
     const inp = $('sumarCantidad'), prev = $('stockPreview');
@@ -533,7 +608,7 @@
         <div class="form-group"><label>Cantidad a sumar al stock *</label><input type="number" id="mpSumarCantidad" min="1" value="1" /></div>
         <div id="stockPreview2" style="background:#ecfdf5;border-radius:10px;padding:12px;text-align:center;font-weight:700;color:#065f46;"></div>
       </div>
-      <div class="modal-actions"><button class="btn btn-azul" onclick="cerrarModal()">Cancelar</button><button class="btn btn-primary" id="btnGuardarProd" onclick="window.ventasGuardarProducto(${esEdit ? p.id : 'null'})">Guardar</button></div>
+      <div class="modal-actions"><button class="btn btn-azul" data-ventas-accion="cerrar-modal">Cancelar</button><button class="btn btn-primary" id="btnGuardarProd" data-ventas-accion="guardar-producto" data-id="${esEdit ? escapeHtml(p.id) : ''}">Guardar</button></div>
     `);
     if (!esEdit) {
       const skuInp = $('mpSku'), hint = $('skuHint');

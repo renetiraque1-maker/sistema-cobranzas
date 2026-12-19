@@ -65,22 +65,13 @@ test('M-01: Filtrar historial, Buscar inventario y Actualizar reportes llaman a 
     return { ok: true, status: 200, json: async () => data };
   }
 
-  const windowObj = {
-    location: { href: '' },
-    // init() queda esperando una sesión que nunca resuelve: así la prueba
-    // no depende de login, rol, Supabase ni del resto de la inicialización.
-    supabase: {
-      createClient: () => ({
-        auth: {
-          getSession: () => new Promise(() => {}),
-          signOut: async () => {}
-        }
-      })
-    }
-  };
+  const documentListeners = {};
 
   const documentObj = {
     getElementById,
+    addEventListener(type, fn) {
+      (documentListeners[type] || (documentListeners[type] = [])).push(fn);
+    },
     createElement() {
       let texto = '';
       return {
@@ -94,7 +85,6 @@ test('M-01: Filtrar historial, Buscar inventario y Actualizar reportes llaman a 
   };
 
   const sandbox = {
-    window: windowObj,
     document: documentObj,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     fetch: fakeFetch,
@@ -102,6 +92,19 @@ test('M-01: Filtrar historial, Buscar inventario y Actualizar reportes llaman a 
     setTimeout,
     clearTimeout,
     console
+  };
+  // Igual que en el navegador: window === globalThis y los window.ventas* son
+  // accesibles sin prefijo. init() queda esperando una sesión que nunca
+  // resuelve, así que las pruebas no dependen de login ni de Supabase.
+  sandbox.window = sandbox;
+  sandbox.location = { href: '' };
+  sandbox.supabase = {
+    createClient: () => ({
+      auth: {
+        getSession: () => new Promise(() => {}),
+        signOut: async () => {}
+      }
+    })
   };
   vm.runInNewContext(js, sandbox, { filename: 'public/js/ventas.js' });
 
@@ -151,4 +154,14 @@ test('M-01: Filtrar historial, Buscar inventario y Actualizar reportes llaman a 
   assert.equal(u.searchParams.get('desde'), '2026-12-01');
   assert.equal(u.searchParams.get('hasta'), '2026-12-19');
   assert.deepEqual(toasts, [], 'No debe mostrarse un toast de error: ' + toasts.join(' | '));
+
+  // 4) C-02 / CSP: las acciones generadas por data-ventas-accion se delegan sin onclick.
+  const clickDelegado = (documentListeners.click || [])[0];
+  assert.ok(clickDelegado, 'Debe existir el listener delegado de clicks de Ventas');
+  const atributos = { 'data-ventas-accion': 'ver-detalle', 'data-id': '9' };
+  await clickDelegado({ target: { closest: () => ({ getAttribute: (nombre) => atributos[nombre] || null }) } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(fetchCalls.includes('/api/ventas/ventas/9'), 'ver-detalle debe llamar a la API con el id de la venta');
+  assert.ok(getElementById('modalContent').innerHTML.includes('Venta'), 'Debe abrirse el modal de detalle');
+  assert.deepEqual(toasts, [], 'La acción delegada no debe producir errores: ' + toasts.join(' | '));
 });

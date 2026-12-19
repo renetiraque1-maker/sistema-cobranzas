@@ -33,24 +33,24 @@
         <!-- Izquierda: título y botones -->
         <div class="header-left">
             <h2><i class="fas fa-coins"></i> Sistema de Cobranzas</h2>
-            <button class="btn btn-warning btn-sm" onclick="abrirReporteGeneral()">
+            <button class="btn btn-warning btn-sm" data-control="abrirReporteGeneral">
                 <i class="fas fa-chart-bar"></i> Reporte
             </button>
-            <button class="btn btn-info btn-sm" onclick="abrirDeudores()">
+            <button class="btn btn-info btn-sm" data-control="abrirDeudores">
                 <i class="fas fa-users"></i> Deudores
             </button>
-            <button id="btnCapital" class="btn btn-success btn-sm" onclick="abrirModalCapital()" style="display:none;">
+            <button id="btnCapital" class="btn btn-success btn-sm" data-control="abrirModalCapital" style="display:none;">
                 <i class="fas fa-money-bill-wave"></i> Capital
             </button>
-            <button id="btnNuevoCliente" class="btn btn-success btn-sm" onclick="abrirModalCliente()" style="display:none;">
+            <button id="btnNuevoCliente" class="btn btn-success btn-sm" data-control="abrirModalCliente" style="display:none;">
                 <i class="fas fa-user-plus"></i> Nuevo Cliente
             </button>
             
-            <button id="btnCatalogo" class="btn btn-info btn-sm" onclick="abrirModalCatalogo()" style="display:none;">
+            <button id="btnCatalogo" class="btn btn-info btn-sm" data-control="abrirModalCatalogo" style="display:none;">
                 <i class="fas fa-boxes"></i> Catálogo
             </button>
-            <button class="btn btn-info" onclick="abrirModalNuevaProforma()" style="background-color: #0ea5e9; border-color: #0ea5e9; color: white;"><i class="fas fa-file-invoice"></i> Nueva Proforma</button>
-            <button id="btnGestionarUsuarios" class="btn btn-info btn-sm" onclick="abrirModalUsuarios()" style="display:none;">
+            <button class="btn btn-info" data-control="abrirModalNuevaProforma" style="background-color: #0ea5e9; border-color: #0ea5e9; color: white;"><i class="fas fa-file-invoice"></i> Nueva Proforma</button>
+            <button id="btnGestionarUsuarios" class="btn btn-info btn-sm" data-control="abrirModalUsuarios" style="display:none;">
                 <i class="fas fa-users-cog"></i> Usuarios
             </button>
         </div>
@@ -62,7 +62,7 @@
                 <span class="email" id="userEmail">cargando...</span>
                 <span id="userRoleBadge" class="badge badge-info" style="font-size:10px; margin-left:4px;"></span>
             </span>
-            <button class="btn btn-danger btn-sm" onclick="cerrarSesion()">
+            <button class="btn btn-danger btn-sm" data-control="cerrarSesion">
                 <i class="fas fa-sign-out-alt"></i> Salir
             </button>
         </div>
@@ -74,8 +74,8 @@
             <div class="form-group">
                 <label><i class="fas fa-search"></i> Buscar Cliente (C.I. o Nombre)</label>
                 <div class="input-group">
-                    <input type="text" id="buscar_ci" placeholder="Ej: 8780620 o Nombre" onkeypress="if(event.key === 'Enter') buscarCliente();">
-                    <button class="btn btn-primary" onclick="buscarCliente()"><i class="fas fa-search"></i> Buscar</button>
+                    <input type="text" id="buscar_ci" placeholder="Ej: 8780620 o Nombre">
+                    <button class="btn btn-primary" data-control="buscarCliente"><i class="fas fa-search"></i> Buscar</button>
                 </div>
             </div>
             <div class="form-group">
@@ -104,7 +104,7 @@
         <div class="grid">
             <div class="form-group">
                 <label>Monto a Pagar (Bs.)</label>
-                <input type="number" id="c_cuota" oninput="actualizarMontoLiteral(this.value)" placeholder="0.00">
+                <input type="number" id="c_cuota" placeholder="0.00">
             </div>
             <div class="form-group"><label>Mes Afectado</label><input type="text" id="c_mes" placeholder="Ej: mayo"></div>
             <div class="form-group"><label>Estado / N° Cuota</label><input type="text" id="c_num_cuota" placeholder="Ej: CUOTA INICIAL"></div>
@@ -117,7 +117,7 @@
             <label>Observaciones</label>
             <input type="text" id="c_obs" value="Es una cuota de cancelación de equipo">
         </div>
-        <button class="btn btn-success btn-block" style="padding: 12px; font-size: 15px;" onclick="guardarRecibo()">
+        <button class="btn btn-success btn-block" style="padding: 12px; font-size: 15px;" data-control="guardarRecibo">
             <i class="fas fa-save"></i> Registrar Pago
         </button>
     </div>
@@ -151,7 +151,7 @@
                 </div>
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <button class="btn btn-warning btn-sm" onclick="abrirModalEdicion()" id="btnEditar" style="display:none;">
+                <button class="btn btn-warning btn-sm" data-control="abrirModalEdicion" id="btnEditar" style="display:none;">
                     <i class="fas fa-edit"></i> Editar
                 </button>
             </div>
@@ -166,14 +166,14 @@
         <div class="table-header">
             <h3><i class="fas fa-history"></i> Historial de Pagos</h3>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                <button class="btn btn-info btn-sm" onclick="abrirExtracto()" id="btnExtracto" style="display:none;">
+                <button class="btn btn-info btn-sm" data-control="abrirExtracto" id="btnExtracto" style="display:none;">
                     <i class="fas fa-file-alt"></i> Extracto
                 </button>
-                <button class="btn btn-danger btn-sm" onclick="eliminarCliente()" id="btnEliminar" style="display:none;">
+                <button class="btn btn-danger btn-sm" data-control="eliminarCliente" id="btnEliminar" style="display:none;">
                     <i class="fas fa-trash-alt"></i> Inactivar Producto
                 </button>
                 <input type="text" id="buscar_historial" placeholder="🔍 Filtrar..." 
-                       onkeyup="filtrarHistorial()" style="padding: 6px 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 12px; width: 160px;">
+                       style="padding: 6px 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 12px; width: 160px;">
             </div>
         </div>
         <table>
@@ -223,7 +223,7 @@
                     <input type="text" id="cap_obs" placeholder="Opcional">
                 </div>
             </div>
-            <button class="btn btn-success" onclick="registrarAporte()"><i class="fas fa-save"></i> Registrar Aporte</button>
+            <button class="btn btn-success" data-control="registrarAporte"><i class="fas fa-save"></i> Registrar Aporte</button>
         </div>
         <hr style="margin: 15px 0;">
         <h4 style="color:#0f4c5c; font-size:14px; margin-bottom:10px;">Historial de Aportes</h4>
@@ -238,7 +238,7 @@
             </table>
         </div>
         <div style="display: flex; justify-content: flex-end; margin-top: 15px;">
-            <button class="btn btn-danger" onclick="cerrarModalCapital()"><i class="fas fa-times"></i> Cerrar</button>
+            <button class="btn btn-danger" data-control="cerrarModalCapital"><i class="fas fa-times"></i> Cerrar</button>
         </div>
     </div>
 </div>
@@ -297,7 +297,7 @@
                 <small style="color:#888;">El dinero para financiar esta operación proviene de...</small>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eef2f5;">
-                <button type="button" class="btn btn-danger" onclick="cerrarModalCliente()"><i class="fas fa-times"></i> Cancelar</button>
+                <button type="button" class="btn btn-danger" data-control="cerrarModalCliente"><i class="fas fa-times"></i> Cancelar</button>
                 <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Guardar Cliente</button>
             </div>
         </form>
@@ -332,9 +332,9 @@
                 Total Pagado: <span id="ext_total">0.00</span> Bs.
             </div>
             <div class="extracto-acciones">
-                <button class="btn btn-danger" onclick="cerrarExtracto()"><i class="fas fa-times"></i> Cerrar</button>
-                <button class="btn btn-whatsapp" onclick="enviarExtractoWhatsApp()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-                <button class="btn btn-info" onclick="descargarExtractoPDF()"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
+                <button class="btn btn-danger" data-control="cerrarExtracto"><i class="fas fa-times"></i> Cerrar</button>
+                <button class="btn btn-whatsapp" data-control="enviarExtractoWhatsApp"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                <button class="btn btn-info" data-control="descargarExtractoPDF"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
             </div>
         </div>
     </div>
@@ -355,7 +355,7 @@
         </div>
         <!-- Botón Retirar Ganancias -->
         <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
-            <button id="btnRetirarGanancia" class="btn btn-warning" onclick="abrirModalRetiro()" style="display:none;"><i class="fas fa-hand-holding-usd"></i> Retirar Ganancias</button>
+            <button id="btnRetirarGanancia" class="btn btn-warning" data-control="abrirModalRetiro" style="display:none;"><i class="fas fa-hand-holding-usd"></i> Retirar Ganancias</button>
         </div>
         <!-- Filtros -->
         <div class="reporte-filtros">
@@ -369,8 +369,8 @@
                     <input type="date" id="reporte_fecha_hasta">
                 </div>
                 <div style="display: flex; gap: 8px; align-items: flex-end; padding-bottom: 2px;">
-                    <button class="btn btn-info btn-sm" onclick="filtrarReporte()"><i class="fas fa-filter"></i> Filtrar</button>
-                    <button class="btn btn-sm" onclick="limpiarFiltrosReporte()" style="background: #95a5a6; color: white;"><i class="fas fa-undo"></i> Limpiar</button>
+                    <button class="btn btn-info btn-sm" data-control="filtrarReporte"><i class="fas fa-filter"></i> Filtrar</button>
+                    <button class="btn btn-sm" data-control="limpiarFiltrosReporte" style="background: #95a5a6; color: white;"><i class="fas fa-undo"></i> Limpiar</button>
                 </div>
             </div>
         </div>
@@ -413,9 +413,9 @@
             TOTAL GENERAL: <span id="rep_total_general">0.00</span> Bs.
         </div>
         <div class="reporte-acciones">
-            <button class="btn btn-danger" onclick="cerrarReporte()"><i class="fas fa-times"></i> Cerrar</button>
-            <button class="btn btn-whatsapp" onclick="enviarReporteWhatsApp()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-            <button class="btn btn-info" onclick="descargarReportePDF()"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
+            <button class="btn btn-danger" data-control="cerrarReporte"><i class="fas fa-times"></i> Cerrar</button>
+            <button class="btn btn-whatsapp" data-control="enviarReporteWhatsApp"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+            <button class="btn btn-info" data-control="descargarReportePDF"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
         </div>
     </div>
 </div>
@@ -448,7 +448,7 @@
                     <input type="number" id="deudores_anio" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; width:100%;">
                 </div>
                 <div style="display: flex; gap: 8px; align-items: flex-end; padding-bottom: 2px;">
-                    <button class="btn btn-info btn-sm" onclick="consultarDeudores()"><i class="fas fa-search"></i> Consultar</button>
+                    <button class="btn btn-info btn-sm" data-control="consultarDeudores"><i class="fas fa-search"></i> Consultar</button>
                 </div>
             </div>
         </div>
@@ -480,7 +480,7 @@
             </table>
         </div>
         <div class="deudores-acciones">
-            <button class="btn btn-danger" onclick="cerrarDeudores()"><i class="fas fa-times"></i> Cerrar</button>
+            <button class="btn btn-danger" data-control="cerrarDeudores"><i class="fas fa-times"></i> Cerrar</button>
         </div>
     </div>
 </div>
@@ -515,7 +515,7 @@
                 <input type="text" id="ret_obs" placeholder="Opcional">
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eef2f5;">
-                <button type="button" class="btn btn-danger" onclick="cerrarModalRetiro()"><i class="fas fa-times"></i> Cancelar</button>
+                <button type="button" class="btn btn-danger" data-control="cerrarModalRetiro"><i class="fas fa-times"></i> Cancelar</button>
                 <button type="submit" class="btn btn-success"><i class="fas fa-check"></i> Confirmar Retiro</button>
             </div>
         </form>
@@ -543,7 +543,7 @@
                 </select>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eef2f5;">
-                <button type="button" class="btn btn-danger" onclick="cerrarModalUsuarios()"><i class="fas fa-times"></i> Cancelar</button>
+                <button type="button" class="btn btn-danger" data-control="cerrarModalUsuarios"><i class="fas fa-times"></i> Cancelar</button>
                 <button type="submit" class="btn btn-success"><i class="fas fa-user-plus"></i> Crear Usuario</button>
             </div>
         </form>
@@ -625,7 +625,7 @@
                 <div class="form-group">
                     <label>Tipo de Equipo</label>
                     <div style="display: flex; gap: 5px;">
-                        <select id="cat_equipo_select" class="calc-input" style="flex: 1;" onchange="cambiarTipoEquipo(this.value)">
+                        <select id="cat_equipo_select" class="calc-input" style="flex: 1;">
                             <option value="">-- Seleccionar --</option>
                             <option value="NUEVO_TIPO" style="color: #2a9d8f; font-weight: bold;">+ Escribir nuevo tipo...</option>
                         </select>
@@ -650,7 +650,7 @@
             </div>
             
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-                <button type="button" class="btn btn-danger" onclick="cerrarModalCatalogo()"><i class="fas fa-times"></i> Cerrar</button>
+                <button type="button" class="btn btn-danger" data-control="cerrarModalCatalogo"><i class="fas fa-times"></i> Cerrar</button>
                 <button type="submit" id="btnGuardarCat" class="btn btn-success"><i class="fas fa-save"></i> Guardar Modelo</button>
             </div>
         </form>
@@ -682,13 +682,13 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; background: #f0f8f8; padding: 15px; border-radius: 8px;">
             <div>
                 <label style="font-weight: bold; font-size: 12px; color: #0f4c5c;">CATEGORÍA:</label>
-                <select id="prof_categoria" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px;" onchange="filtrarModelosProforma()">
+                <select id="prof_categoria" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px;">
                     <option value="">-- Seleccionar --</option>
                 </select>
             </div>
             <div>
                 <label style="font-weight: bold; font-size: 12px; color: #0f4c5c;">MODELO:</label>
-                <select id="prof_modelo" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px;" onchange="cargarAccesoriosProforma()">
+                <select id="prof_modelo" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px;">
                     <option value="">-- Seleccionar --</option>
                 </select>
             </div>
@@ -700,7 +700,7 @@
                 <span style="font-weight: bold; font-size: 14px; color: #0f4c5c;">Correlativo:</span>
                 <span id="prof_correlativo" style="background: #ffe4e6; color: #e11d48; padding: 5px 12px; border-radius: 20px; font-weight: bold; margin-left: 10px;">N.º 503</span>
             </div>
-            <button class="btn btn-danger" onclick="limpiarFormularioProforma()" style="padding: 5px 15px;"><i class="fas fa-trash"></i> Borrar</button>
+            <button class="btn btn-danger" data-control="limpiarFormularioProforma" style="padding: 5px 15px;"><i class="fas fa-trash"></i> Borrar</button>
         </div>
 
         <!-- Contenedor de Accesorios -->
@@ -723,19 +723,19 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px;">
             <div>
                 <label style="font-size: 11px; color: #0f4c5c; font-weight: bold;">PRECIO BASE (Bs.)</label>
-                <input type="number" id="prof_precio_base" value="0" onfocus="this.select()" oninput="calcularProforma()" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
+                <input type="number" id="prof_precio_base" value="0" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
             </div>
             <div>
                 <label style="font-size: 11px; color: #0f4c5c; font-weight: bold;">RECARGO (%)</label>
-                <input type="number" id="prof_porcentaje" value="0" onfocus="this.select()" oninput="calcularProforma()" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
+                <input type="number" id="prof_porcentaje" value="0" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
             </div>
             <div>
                 <label style="font-size: 11px; color: #0f4c5c; font-weight: bold;">CUOTA INICIAL (Bs.)</label>
-                <input type="number" id="prof_cuota_inicial" value="0" onfocus="this.select()" oninput="calcularProforma()" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
+                <input type="number" id="prof_cuota_inicial" value="0" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
             </div>
             <div>
                 <label style="font-size: 11px; color: #0f4c5c; font-weight: bold;">MESES A PAGAR (CUOTAS)</label>
-                <input type="number" id="prof_num_cuotas" value="10" onfocus="this.select()" oninput="calcularProforma()" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
+                <input type="number" id="prof_num_cuotas" value="10" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold;">
             </div>
         </div>
 
@@ -763,14 +763,15 @@
 
         <!-- Botones de Acción -->
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-            <button class="btn btn-secondary" onclick="cerrarModalNuevaProforma()" style="padding: 10px 20px; border: none; border-radius: 5px; background: #e2e8f0; color: #333; cursor: pointer;">Cancelar</button>
-            <button class="btn btn-success" onclick="generarPDFProformaGlobal()" style="padding: 10px 20px; border: none; border-radius: 5px; background: #0f766e; color: white; cursor: pointer;"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
+            <button class="btn btn-secondary" data-control="cerrarModalNuevaProforma" style="padding: 10px 20px; border: none; border-radius: 5px; background: #e2e8f0; color: #333; cursor: pointer;">Cancelar</button>
+            <button class="btn btn-success" data-control="generarPDFProformaGlobal" style="padding: 10px 20px; border: none; border-radius: 5px; background: #0f766e; color: white; cursor: pointer;"><i class="fas fa-file-pdf"></i> Descargar PDF</button>
         </div>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script src="js/app.js" defer></script>
+    <script src="js/controles-cobranzas.js" defer></script>
 
 </body>
 </html>

@@ -34,8 +34,30 @@ const requireAuth = async (req, res, next) => {
   req.user = user; // Guardamos el usuario para usarlo en las rutas si es necesario
   next();
 };
+// C-02: CSP estricta. No se permite script inline ni handlers on* inline;
+// los scripts propios viven en /js y los CDN usados están en la lista blanca.
+const supabaseHttpUrl = new URL(SUPABASE_URL);
+const supabaseWsOrigin = supabaseHttpUrl.origin.replace(/^http/, 'ws');
 app.use(helmet({
-  contentSecurityPolicy: false, // Lo desactivamos aquí para no bloquear tus scripts inline o CDNs por ahora
+    contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+            defaultSrc: ["'self'"],
+            baseUri: ["'self'"],
+            objectSrc: ["'none'"],
+            frameAncestors: ["'none'"],
+            formAction: ["'self'"],
+            scriptSrc: ["'self'", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"],
+            scriptSrcAttr: ["'none'"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
+            fontSrc: ["'self'", "data:", "https://cdnjs.cloudflare.com"],
+            imgSrc: ["'self'", "data:", "blob:", "https://ui-avatars.com"],
+            connectSrc: ["'self'", supabaseHttpUrl.origin, supabaseWsOrigin],
+            frameSrc: ["'self'", "blob:", "data:"],
+            workerSrc: ["'self'", "blob:"],
+            manifestSrc: ["'self'"]
+        }
+    }
 }));
 app.use(compression());
 const PORT = process.env.PORT || 3000;
@@ -155,6 +177,17 @@ const mapearCobranza = (c) => ({
     imei: c.imei, cuota: c.cuota, mes: c.mes, estadoCuota: c.estado_cuota,
     montoLiteral: c.monto_literal, observaciones: c.observaciones, fecha: c.fecha
 });
+
+// C-02: todos los datos que llegan a una plantilla HTML deben escapar estos
+// caracteres, tanto en texto como dentro de atributos entre comillas.
+function escapeHtml(valor) {
+    return String(valor == null ? '' : valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // ---------- RUTAS PÚBLICAS ----------
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
@@ -533,12 +566,12 @@ app.get('/verificar/:id', async (req, res) => {
                     <h1>Pago Verificado</h1>
                     <div class="subtitle">Integración Tecnológica</div>
                     
-                    <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${data.num_recibo}</span></div>
-                    <div class="data-row"><span class="label">Cliente:</span> <span class="value">${data.cliente}</span></div>
-                    <div class="data-row"><span class="label">C.I.:</span> <span class="value">${data.ci}</span></div>
-                    <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${data.cuota} Bs.</span></div>
-                    <div class="data-row"><span class="label">Estado:</span> <span class="value">${data.estado_cuota}</span></div>
-                    <div class="data-row"><span class="label">Fecha:</span> <span class="value">${fechaLocal}</span></div>
+                    <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${escapeHtml(data.num_recibo)}</span></div>
+                    <div class="data-row"><span class="label">Cliente:</span> <span class="value">${escapeHtml(data.cliente)}</span></div>
+                    <div class="data-row"><span class="label">C.I.:</span> <span class="value">${escapeHtml(data.ci)}</span></div>
+                    <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${escapeHtml(data.cuota)} Bs.</span></div>
+                    <div class="data-row"><span class="label">Estado:</span> <span class="value">${escapeHtml(data.estado_cuota)}</span></div>
+                    <div class="data-row"><span class="label">Fecha:</span> <span class="value">${escapeHtml(fechaLocal)}</span></div>
                     
                     <div class="footer">Este comprobante es válido como constancia de pago.</div>
                 </div>
@@ -551,9 +584,11 @@ app.get('/verificar/:id', async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`🚀 Servidor en http://localhost:${PORT}`);
+        console.log(`   Entorno: ${process.env.NODE_ENV || 'development'}`);
+    });
+}
 
-
-    console.log(`🚀 Servidor en http://localhost:${PORT}`);
-    console.log(`   Entorno: ${process.env.NODE_ENV || 'development'}`);
-});
+module.exports = app;

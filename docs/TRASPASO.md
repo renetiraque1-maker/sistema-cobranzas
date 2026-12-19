@@ -852,3 +852,26 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Pendiente: prueba funcional autenticada en navegador (los tres controles y una anulación permitida/denegada). No se hicieron escrituras en Supabase.
 - Nota: `correcciones/C-01/verificar.ps1` fija el hash de `routes/ventas.js` de C-01; con M-02 ese hash cambia y el script ya no sirve tal cual. Sus pruebas de router siguen pasando.
 - Nota: el fix de cuotas ya está en el commit `5be930d` en `origin/main`; sigue pendiente su prueba funcional en producción.
+
+## Actualización 2026-12-19 — C-02: XSS de salidas HTML + CSP estricta (local, pendiente publicar)
+
+### Qué se corrigió
+- `server.js` `/verificar/:id`: helper `escapeHtml()` sobre `num_recibo`, `cliente`, `ci`, `cuota`, `estado_cuota` y la fecha. La ruta pública ya no interpola datos crudos en el HTML.
+- `public/js/app.js`: helper `escapeHtml()` y todas las interpolaciones dinámicas de `innerHTML` (historial, extracto, reporte general, deudores, aportes, catálogo y proforma) pasan por él.
+- `public/js/app.js`: los botones de historial (PDF, WhatsApp, eliminar) y catálogo (editar, eliminar) ya no incrustan datos en `onclick`; usan `data-*` y listeners delegados.
+- `public/js/ventas.js`: todas las plantillas dejaron de usar `onclick`/`onchange` inline; usan `data-ventas-accion` / `data-ventas-cambio` y un listener delegado `initAccionesVentas()`. Se mantiene el escape de estado/stock.
+- `server.js`: se exportó `app` y `listen` quedó bajo `require.main === module` para poder probar las rutas HTTP sin tocar el puerto de producción.
+- `public/index.html`: 33 botones `onclick` pasaron a `data-control` y se atienden en `public/js/controles-cobranzas.js`; los `oninput`/`onchange`/`onfocus`/`onkeypress`/`onkeyup` especiales se conectaron con listeners por id. `public/ventas.html` quedó sin handlers inline.
+- `public/login.html`: el script inline pasó a `public/js/login.js`; el `onerror` de la imagen se conectó como listener. No quedan scripts inline en las vistas.
+- `server.js`: CSP estricta con Helmet (`useDefaults:false`): `script-src` solo self + cdnjs + jsdelivr, sin `'unsafe-inline'` ni `'unsafe-eval'`; `script-src-attr 'none'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`; `connect-src` incluye la URL https/wss de Supabase; `style-src` conserva `'unsafe-inline'` por los estilos inline existentes.
+
+### Pruebas
+- `tests/c02-verificacion.test.cjs` (1): levanta el `app` real con Supabase simulado y comprueba que `/verificar/:id` devuelve el payload `<img src=x onerror=...>` como texto escapado. Antes falló (payload crudo); ahora pasa.
+- `tests/c02-app-ui.test.cjs` (7): ejecuta `public/js/app.js` real en un DOM simulado y verifica historial, extracto, reporte, deudores, aportes, catálogo y proforma, más la delegación de botones. Antes fallaron las 6 pruebas de render; ahora pasan las 7.
+- `tests/c02-csp-estatico.test.cjs` (3): las vistas no tienen handlers ni `<script>` inline, los JS no generan atributos `on*`, todos los `data-control` tienen función y los ids especiales existen. La prueba de `/verificar` valida también la cabecera CSP (`script-src` sin unsafe-inline/eval y `script-src-attr 'none'`).
+- `npm test` → 21/21. `node --check` de los archivos activos → OK. Las pruebas npm no usan red ni tocan Supabase real.
+- Navegador: Chrome headless con el servidor local y la CSP nueva cargó jsPDF + autoTable, html2canvas, QR y Supabase en una página temporal servida por la app; generó PDF/canvas/QR sin violaciones CSP. `/login`, `/` y `/ventas.html` redirigieron al login sin errores JS ni violaciones. La página temporal se borró.
+
+### Pendiente
+- Publicar y hacer la prueba funcional autenticada en navegador (clic real en los controles de Cobranzas, Ventas y PDFs). No se tocaron datos de producción.
+- La validación de fondo de `/guardar-recibo` sigue correspondiendo a M-03. Aquí la defensa aplicada es de codificación de salida y CSP.

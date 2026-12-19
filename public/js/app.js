@@ -4,6 +4,15 @@
     const SUPABASE_URL = 'https://jzphjuzluogyciyzlkad.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_KJIcDOUmiiaJV-pzZImeCg_o21_C01D';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // C-02: escapa datos antes de insertarlos en HTML (texto y atributos).
+    function escapeHtml(valor) {
+        return String(valor == null ? '' : valor)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     // Logo incrustado en Base64 para PDFs
     const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."; // (Aquí va tu string gigante de base64)
 
@@ -247,7 +256,7 @@
             }
             data.forEach(ap => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${ap.inversionista}</td><td>${parseFloat(ap.monto).toFixed(2)}</td><td>${ap.fecha}</td><td>${ap.observacion || '-'}</td>`;
+                tr.innerHTML = `<td>${escapeHtml(ap.inversionista)}</td><td>${parseFloat(ap.monto).toFixed(2)}</td><td>${escapeHtml(ap.fecha)}</td><td>${escapeHtml(ap.observacion || '-')}</td>`;
                 tbody.appendChild(tr);
             });
         } catch (error) {
@@ -623,8 +632,25 @@
         return `CUOTA N° ${ultimoNumero + 1}`;
     }
 
+    function instalarAccionesHistorial() {
+        const tbody = document.getElementById('tablaHistorial');
+        if (!tbody || tbody.dataset.accionesInstaladas === '1') return;
+        tbody.dataset.accionesInstaladas = '1';
+        tbody.addEventListener('click', async (evento) => {
+            const boton = evento.target && evento.target.closest ? evento.target.closest('button[data-accion]') : null;
+            if (!boton) return;
+            const id = boton.dataset.id;
+            const item = historialCompleto.find(h => String(h.id) === id);
+            if (!item) return;
+            if (boton.dataset.accion === 'pdf') await generarPDF(JSON.stringify(item));
+            else if (boton.dataset.accion === 'whatsapp') await enviarWhatsApp(JSON.stringify(item));
+            else if (boton.dataset.accion === 'eliminar') await eliminarCobranza(item.id);
+        });
+    }
+
     function renderizarTabla(lista) {
         const tbody = document.getElementById('tablaHistorial');
+        instalarAccionesHistorial();
         tbody.innerHTML = '';
         if (lista.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#888; padding: 20px;">
@@ -636,21 +662,21 @@
             const f = new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
             const fechaItem = new Date(item.fecha);
             const esHoy = fechaItem.toDateString() === hoy.toDateString();
-            const botonEliminar = esHoy 
-                ? `<button class="btn btn-danger btn-small" onclick="eliminarCobranza(${item.id})"><i class="fas fa-trash"></i></button>` 
+            const id = escapeHtml(item.id);
+            const botonEliminar = esHoy
+                ? `<button class="btn btn-danger btn-small" data-accion="eliminar" data-id="${id}"><i class="fas fa-trash"></i></button>`
                 : '';
-            const itemStr = JSON.stringify(item).replace(/'/g, "\\'").replace(/"/g, '&quot;');
             tbody.innerHTML += `
                 <tr>
-                    <td><strong>${item.num_recibo || '000000'}</strong></td>
-                    <td>${f}</td>
-                    <td>${item.mes || '-'}</td>
-                    <td><span class="badge badge-info">${item.estadoCuota || '-'}</span></td>
-                    <td><strong>${item.cuota} Bs.</strong></td>
+                    <td><strong>${escapeHtml(item.num_recibo || '000000')}</strong></td>
+                    <td>${escapeHtml(f)}</td>
+                    <td>${escapeHtml(item.mes || '-')}</td>
+                    <td><span class="badge badge-info">${escapeHtml(item.estadoCuota || '-')}</span></td>
+                    <td><strong>${escapeHtml(item.cuota)} Bs.</strong></td>
                     <td>
                         <div class="action-buttons" style="justify-content:center;">
-                            <button class="btn btn-info btn-small" onclick="generarPDF('${itemStr}')"><i class="fas fa-file-pdf"></i> PDF</button>
-                            <button class="btn btn-whatsapp btn-small" onclick="enviarWhatsApp('${itemStr}')"><i class="fab fa-whatsapp"></i></button>
+                            <button class="btn btn-info btn-small" data-accion="pdf" data-id="${id}"><i class="fas fa-file-pdf"></i> PDF</button>
+                            <button class="btn btn-whatsapp btn-small" data-accion="whatsapp" data-id="${id}"><i class="fab fa-whatsapp"></i></button>
                             ${botonEliminar}
                         </div>
                     </td>
@@ -846,10 +872,10 @@
             tbody.innerHTML += `
                 <tr>
                     <td>${index + 1}</td>
-                    <td>${item.num_recibo || '000000'}</td>
-                    <td>${f}</td>
-                    <td>${item.mes || '-'}</td>
-                    <td>${item.estadoCuota || '-'}</td>
+                    <td>${escapeHtml(item.num_recibo || '000000')}</td>
+                    <td>${escapeHtml(f)}</td>
+                    <td>${escapeHtml(item.mes || '-')}</td>
+                    <td>${escapeHtml(item.estadoCuota || '-')}</td>
                     <td style="text-align:right;">${monto.toFixed(2)}</td>
                 </tr>
             `;
@@ -1095,12 +1121,12 @@
                 tbody.innerHTML += `
                     <tr>
                         <td>${index + 1}</td>
-                        <td>${item.num_recibo || '000000'}</td>
-                        <td>${item.cliente || '-'}</td>
-                        <td>${item.ci || '-'}</td>
-                        <td>${f}</td>
-                        <td>${item.mes || '-'}</td>
-                        <td>${item.estadoCuota || '-'}</td>
+                        <td>${escapeHtml(item.num_recibo || '000000')}</td>
+                        <td>${escapeHtml(item.cliente || '-')}</td>
+                        <td>${escapeHtml(item.ci || '-')}</td>
+                        <td>${escapeHtml(f)}</td>
+                        <td>${escapeHtml(item.mes || '-')}</td>
+                        <td>${escapeHtml(item.estadoCuota || '-')}</td>
                         <td style="text-align:right;">${monto.toFixed(2)}</td>
                     </tr>
                 `;
@@ -1353,10 +1379,10 @@
             tbody.innerHTML += `
                 <tr>
                     <td>${index + 1}</td>
-                    <td>${p.cliente}</td>
-                    <td>${p.ci}</td>
-                    <td>${p.equipo}</td>
-                    <td>${p.marcaModelo}</td>
+                    <td>${escapeHtml(p.cliente)}</td>
+                    <td>${escapeHtml(p.ci)}</td>
+                    <td>${escapeHtml(p.equipo)}</td>
+                    <td>${escapeHtml(p.marcaModelo)}</td>
                     <td><span class="badge badge-danger">Deudor</span></td>
                 </tr>
             `;
@@ -2010,6 +2036,22 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.cargarListaCatalogo = async function() {
+        const tablaCatalogoEl = document.getElementById('tablaCatalogo');
+        if (tablaCatalogoEl && tablaCatalogoEl.dataset.accionesCatalogo !== '1') {
+            tablaCatalogoEl.dataset.accionesCatalogo = '1';
+            tablaCatalogoEl.addEventListener('click', function(evento) {
+                const objetivo = evento.target && evento.target.closest ? evento.target.closest('[data-accion-catalogo]') : null;
+                if (!objetivo) return;
+                const accion = objetivo.getAttribute('data-accion-catalogo');
+                const id = objetivo.getAttribute('data-id');
+                if (accion === 'editar') {
+                    window.editarCatalogo(id);
+                } else if (accion === 'eliminar') {
+                    const modelo = catalogoGlobal.find(m => String(m.id) === id);
+                    if (modelo) window.eliminarCatalogo(id, modelo.nombre_modelo || '');
+                }
+            });
+        }
         try {
             const res = await fetchWithAuth('/catalogo/listar');
             if (res.ok) {
@@ -2036,24 +2078,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 tiposUnicos.forEach(tipo => {
                     if(tipo !== 'NUEVO_TIPO') {
-                        selectTipo.innerHTML += `<option value="${tipo}">${tipo}</option>`;
+                        const tipoSeguro = escapeHtml(tipo);
+                        selectTipo.innerHTML += `<option value="${tipoSeguro}">${tipoSeguro}</option>`;
                     }
                 });
 
-                catalogoGlobal.forEach(m => {
-                    tbody.innerHTML += `
-                        <tr style="cursor: pointer;" onclick="editarCatalogo('${m.id}')" title="Clic para editar">
-                            <td><span class="badge badge-info">${m.equipo || 'N/A'}</span></td>
-                            <td><strong>${m.nombre_modelo}</strong></td>
-                            <td style="text-align: center;" onclick="event.stopPropagation();">
-                                <button class="btn btn-warning btn-small" onclick="editarCatalogo('${m.id}')" title="Editar"><i class="fas fa-edit"></i></button>
-                                <button class="btn btn-danger btn-small" onclick="eliminarCatalogo('${m.id}', '${m.nombre_modelo}')" title="Eliminar"><i class="fas fa-trash"></i></button>
+                tbody.innerHTML = catalogoGlobal.map(m => {
+                    const idSeguro = escapeHtml(m.id);
+                    const equipoSeguro = escapeHtml(m.equipo || 'N/A');
+                    const nombreSeguro = escapeHtml(m.nombre_modelo || '');
+                    return `
+                        <tr style="cursor: pointer;" data-accion-catalogo="editar" data-id="${idSeguro}" title="Clic para editar">
+                            <td><span class="badge badge-info">${equipoSeguro}</span></td>
+                            <td><strong>${nombreSeguro}</strong></td>
+                            <td style="text-align: center;" data-accion-catalogo="ninguna">
+                                <button type="button" class="btn btn-warning btn-small" data-accion-catalogo="editar" data-id="${idSeguro}" title="Editar"><i class="fas fa-edit"></i></button>
+                                <button type="button" class="btn btn-danger btn-small" data-accion-catalogo="eliminar" data-id="${idSeguro}" title="Eliminar"><i class="fas fa-trash"></i></button>
                             </td>
                         </tr>
                     `;
-                    datalistModelos.innerHTML += `<option value="${m.nombre_modelo}">`;
-                    if(selectProforma) selectProforma.innerHTML += `<option value="${m.nombre_modelo}">${m.nombre_modelo}</option>`;
-                });
+                }).join('');
+                datalistModelos.innerHTML = catalogoGlobal.map(m => `<option value="${escapeHtml(m.nombre_modelo)}">`).join('');
+                if(selectProforma) selectProforma.innerHTML = catalogoGlobal.map(m => `<option value="${escapeHtml(m.nombre_modelo)}">${escapeHtml(m.nombre_modelo)}</option>`).join('');
             }
         } catch (e) {
             console.error('Error al cargar catálogo', e);
@@ -2073,7 +2119,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.editarCatalogo = function(id) {
-        const modelo = catalogoGlobal.find(m => m.id === id);
+        const modelo = catalogoGlobal.find(m => String(m.id) === String(id));
         if (!modelo) return;
 
         document.getElementById('cat_id').value = modelo.id;
@@ -2238,7 +2284,8 @@ async function abrirModalNuevaProforma() {
         const categorias = [...new Set(data.map(m => m.equipo))].filter(Boolean);
         
         categorias.forEach(cat => {
-            selectCat.innerHTML += `<option value="${cat}">${cat}</option>`;
+            const catSegura = escapeHtml(cat);
+            selectCat.innerHTML += `<option value="${catSegura}">${catSegura}</option>`;
         });
         
         document.getElementById('prof_modelo').innerHTML = '<option value="">-- Seleccionar --</option>';
@@ -2262,7 +2309,7 @@ function filtrarModelosProforma() {
     
     const filtrados = window.catalogoProforma.filter(m => m.equipo === catSeleccionada);
     filtrados.forEach(m => {
-        selectModelo.innerHTML += `<option value="${m.id}">${m.nombre_modelo}</option>`;
+        selectModelo.innerHTML += `<option value="${escapeHtml(m.id)}">${escapeHtml(m.nombre_modelo)}</option>`;
     });
 }
 
@@ -2291,10 +2338,11 @@ function cargarAccesoriosProforma() {
 
     list.innerHTML = '';
     accesorios.forEach((acc, index) => {
+        const accesorioSeguro = escapeHtml(acc.trim());
         list.innerHTML += `
             <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 5px;">
-                <input type="checkbox" class="prof-acc-check" value="${acc.trim()}" checked style="width: 16px; height: 16px;">
-                <span>${acc.trim()}</span>
+                <input type="checkbox" class="prof-acc-check" value="${accesorioSeguro}" checked style="width: 16px; height: 16px;">
+                <span>${accesorioSeguro}</span>
             </label>
         `;
     });
