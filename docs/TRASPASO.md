@@ -853,7 +853,7 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Nota: `correcciones/C-01/verificar.ps1` fija el hash de `routes/ventas.js` de C-01; con M-02 ese hash cambia y el script ya no sirve tal cual. Sus pruebas de router siguen pasando.
 - Nota: el fix de cuotas ya está en el commit `5be930d` en `origin/main`; sigue pendiente su prueba funcional en producción.
 
-## Actualización 2026-12-19 — C-02: XSS de salidas HTML + CSP estricta (local, pendiente publicar)
+## Actualización 2026-12-19 — C-02: XSS de salidas HTML + CSP estricta (publicado en `7583dcb`)
 
 ### Qué se corrigió
 - `server.js` `/verificar/:id`: helper `escapeHtml()` sobre `num_recibo`, `cliente`, `ci`, `cuota`, `estado_cuota` y la fecha. La ruta pública ya no interpola datos crudos en el HTML.
@@ -872,6 +872,7 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `npm test` → 21/21. `node --check` de los archivos activos → OK. Las pruebas npm no usan red ni tocan Supabase real.
 - Navegador: Chrome headless con el servidor local y la CSP nueva cargó jsPDF + autoTable, html2canvas, QR y Supabase en una página temporal servida por la app; generó PDF/canvas/QR sin violaciones CSP. `/login`, `/` y `/ventas.html` redirigieron al login sin errores JS ni violaciones. La página temporal se borró.
 
-### Pendiente
-- Publicar y hacer la prueba funcional autenticada en navegador (clic real en los controles de Cobranzas, Ventas y PDFs). No se tocaron datos de producción.
-- La validación de fondo de `/guardar-recibo` sigue correspondiendo a M-03. Aquí la defensa aplicada es de codificación de salida y CSP.
+### Publicación y verificación en producción
+- Publicado: commit `7583dcb` en `main`; `git push origin main` completó sin errores.
+- Producción: `/login`, `/` y `/ventas.html` respondieron HTTP 200 sin handlers inline; `/js/login.js`, `/js/controles-cobranzas.js`, `/js/ventas.js` y `/js/app.js` respondieron 200 con el código nuevo. La cabecera `Content-Security-Policy` está presente: `script-src` sin `'unsafe-inline'` ni `'unsafe-eval'` y `script-src-attr 'none'`; `/verificar/000000000` respondió 404 con CSP. Verificado sin sesión.
+- Pendiente: prueba funcional autenticada en navegador (clic real en los controles de Cobranzas, Ventas y PDFs). La validación de fondo de `/guardar-recibo` sigue correspondiendo a M-03.
