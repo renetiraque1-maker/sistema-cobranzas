@@ -13,6 +13,44 @@
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
     }
+    function redondearDosDecimales(valor) {
+        return Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
+    }
+    // Misma regla que lib/creditos.js. La última cuota puede absorber el
+    // redondeo, pero el plan no puede ser negativo ni superar el crédito.
+    function validarPlanCredito({ montoTotal, cuotaInicial = 0, cuotaMonto, totalCuotas }) {
+        const total = Number(montoTotal);
+        const inicial = cuotaInicial === undefined || cuotaInicial === null || cuotaInicial === ''
+            ? 0
+            : Number(cuotaInicial);
+        const cuota = Number(cuotaMonto);
+        const cantidad = Number(totalCuotas);
+        if (!Number.isFinite(total) || total <= 0) return 'El monto total debe ser mayor a 0.';
+        if (!Number.isInteger(cantidad) || cantidad < 1) {
+            return 'El total de cuotas debe ser un número entero mayor a 0.';
+        }
+        if (!Number.isFinite(cuota) || cuota <= 0) return 'El monto de la cuota debe ser mayor a 0.';
+        if (!Number.isFinite(inicial) || inicial < 0) return 'La cuota inicial no puede ser negativa.';
+        if (inicial >= total) return 'La cuota inicial debe ser menor al monto total del crédito.';
+        const ultimaCuota = redondearDosDecimales(total - inicial - (cantidad - 1) * cuota);
+        if (ultimaCuota <= 0) {
+            return 'El plan de cuotas supera el saldo del crédito. Revisa la cuota inicial, el monto de la cuota y el número de cuotas.';
+        }
+        return null;
+    }
+    function calcularTotalPagado(historial) {
+        return (historial || []).reduce((sum, item) => sum + (parseFloat(item.cuota) || 0), 0);
+    }
+    function calcularSaldoPendiente(historial, montoTotal) {
+        return redondearDosDecimales((parseFloat(montoTotal) || 0) - calcularTotalPagado(historial));
+    }
+    function numeroCuotaDeEstado(estado) {
+        const texto = String(estado || '').trim().toUpperCase();
+        if (texto === 'CUOTA INICIAL') return 0;
+        // Acepta "CUOTA N° 1" y "CUOTA N°1" (hay recibos guardados sin espacio).
+        const coincidencia = texto.match(/^CUOTA\s*N\s*[°º]\s*(\d+)$/);
+        return coincidencia ? Number(coincidencia[1]) : null;
+    }
     // Logo incrustado en Base64 para PDFs
     const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."; // (Aquí va tu string gigante de base64)
 
@@ -305,6 +343,7 @@
             return;
         }
         productoEditandoId = null;
+        document.getElementById('nc_cuota_inicial').value = '0';
         document.querySelector('#modalCliente h3').innerHTML = '<i class="fas fa-user-plus"></i> Registrar Nuevo Cliente / Producto';
         const submitBtn = document.querySelector('#formNuevoCliente button[type="submit"]');
         submitBtn.innerHTML = '<i class="fas fa-save"></i> Guardar Cliente';
@@ -377,6 +416,7 @@
         document.getElementById('nc_f_inicio').value = p.fechaInicio ? p.fechaInicio.split('T')[0] : '';
         document.getElementById('nc_f_fin').value = p.fechaFin ? p.fechaFin.split('T')[0] : '';
         document.getElementById('nc_monto').value = p.cuotaMonto;
+        document.getElementById('nc_cuota_inicial').value = p.cuotaInicial == null ? '0' : p.cuotaInicial;
         document.getElementById('nc_monto_total').value = p.montoTotal;
         document.getElementById('nc_costo_bruto').value = p.precioCostoBruto || '';
         document.getElementById('nc_ganancia').value = p.ganancia || '0.00';
@@ -420,11 +460,24 @@
                 alert('Selecciona un origen de capital.');
                 return;
             }
+            const totalCuotas = Number(document.getElementById('nc_cuotas').value);
+            const cuotaMonto = Number(document.getElementById('nc_monto').value);
+            const cuotaInicial = Number(document.getElementById('nc_cuota_inicial').value || 0);
+            const errorPlan = validarPlanCredito({ montoTotal, cuotaInicial, cuotaMonto, totalCuotas });
+            if (errorPlan) {
+                alert(errorPlan);
+                return;
+            }
 
             const payload = {
                 precioCostoBruto: costoBruto,
                 montoTotal: montoTotal,
-                origenCapital: origen
+                origenCapital: origen,
+                totalCuotas: totalCuotas,
+                cuotaMonto: cuotaMonto,
+                cuotaInicial: cuotaInicial,
+                fechaInicio: document.getElementById('nc_f_inicio').value,
+                fechaFin: document.getElementById('nc_f_fin').value
             };
 
             try {
@@ -470,6 +523,14 @@
             alert('Selecciona un origen de capital.');
             return;
         }
+        const totalCuotas = Number(document.getElementById('nc_cuotas').value);
+        const cuotaMonto = Number(document.getElementById('nc_monto').value);
+        const cuotaInicial = Number(document.getElementById('nc_cuota_inicial').value || 0);
+        const errorPlan = validarPlanCredito({ montoTotal, cuotaInicial, cuotaMonto, totalCuotas });
+        if (errorPlan) {
+            alert(errorPlan);
+            return;
+        }
 
         try {
             const resExistente = await fetchWithAuth(`/buscar-cliente?ci=${encodeURIComponent(ci)}`);
@@ -491,10 +552,11 @@
         telefono: document.getElementById('nc_telefono') ? document.getElementById('nc_telefono').value.trim() : '',
                 marcaModelo: document.getElementById('nc_marca').value.toUpperCase().trim(),
                 imei: document.getElementById('nc_imei').value.trim(),
-                totalCuotas: parseInt(document.getElementById('nc_cuotas').value) || 0,
+                totalCuotas: totalCuotas,
                 fechaInicio: document.getElementById('nc_f_inicio').value,
                 fechaFin: document.getElementById('nc_f_fin').value,
-                cuotaMonto: parseFloat(document.getElementById('nc_monto').value) || 0,
+                cuotaMonto: cuotaMonto,
+                cuotaInicial: cuotaInicial,
                 montoTotal: montoTotal,
                 precioCostoBruto: costoBruto,
                 origenCapital: origen
@@ -602,7 +664,8 @@
         try {
             const res = await fetchWithAuth(`/historial/${ci}`);
             historialCompleto = await res.json();
-            const proximaCuota = obtenerProximaCuota(historialCompleto);
+            const saldoPendiente = calcularSaldoPendiente(historialCompleto, datosClienteActual.montoTotal);
+            const proximaCuota = obtenerProximaCuota(historialCompleto, datosClienteActual.totalCuotas, saldoPendiente);
             document.getElementById('c_num_cuota').value = proximaCuota;
             renderizarTabla(historialCompleto);
             actualizarResumenCliente();
@@ -611,25 +674,30 @@
         }
     }
 
-    function obtenerProximaCuota(historial) {
-        if (historial.length === 0) return 'CUOTA INICIAL';
-        let ultimoNumero = 0;
-        for (let item of historial) {
-            const estado = item.estadoCuota || '';
-            const match = estado.match(/CUOTA N° (\d+)/);
-            if (match) {
-                const num = parseInt(match[1]);
-                if (num > ultimoNumero) ultimoNumero = num;
-            }
+    function obtenerProximaCuota(historial, totalCuotas, saldoPendiente) {
+        if (Number(saldoPendiente) <= 0.009) return '';
+        const pagos = historial || [];
+        if (pagos.length === 0) return 'CUOTA INICIAL';
+        if (pagos.some(item => String(item.estadoCuota || '').trim().toUpperCase() === 'PAGO AL CONTADO')) return '';
+
+        const numerosPagados = new Set();
+        let tieneInicial = false;
+        for (const item of pagos) {
+            const numero = numeroCuotaDeEstado(item.estadoCuota);
+            if (numero === 0) tieneInicial = true;
+            else if (numero !== null) numerosPagados.add(numero);
         }
-        if (ultimoNumero === 0) {
-            if (historial.some(item => item.estadoCuota && item.estadoCuota.includes('CUOTA INICIAL'))) {
-                return 'CUOTA N° 1';
-            } else {
-                return 'CUOTA INICIAL';
+        const cantidad = Number(totalCuotas) || 0;
+        if (cantidad > 0) {
+            // Buscar el primer faltante evita saltarse una cuota cuando un
+            // recibo quedó mal numerado (por ejemplo, falta la 7 y existe la 8).
+            for (let numero = 1; numero <= cantidad; numero++) {
+                if (!numerosPagados.has(numero)) return `CUOTA N° ${numero}`;
             }
+            return '';
         }
-        return `CUOTA N° ${ultimoNumero + 1}`;
+        if (!tieneInicial && numerosPagados.size === 0) return 'CUOTA INICIAL';
+        return `CUOTA N° ${Math.max(0, ...numerosPagados) + 1}`;
     }
 
     function instalarAccionesHistorial() {
@@ -705,14 +773,20 @@
             const estado = (h.estadoCuota || '').trim().toUpperCase();
             return estado && estado !== 'CUOTA INICIAL';
         }).length;
-        const totalPagado = historialCompleto.reduce((sum, item) => sum + (parseFloat(item.cuota) || 0), 0);
+        const totalPagado = calcularTotalPagado(historialCompleto);
         const montoTotal = parseFloat(datosClienteActual.montoTotal) || 0;
-        const saldoPendiente = montoTotal - totalPagado;
+        const saldoPendiente = calcularSaldoPendiente(historialCompleto, montoTotal);
+        const estaPagado = saldoPendiente <= 0.009;
 
-        const proximaCuotaTexto = obtenerProximaCuota(historialCompleto);
+        const proximaCuotaTexto = estaPagado
+            ? '—'
+            : (obtenerProximaCuota(historialCompleto, totalCuotas, saldoPendiente) || '—');
 
         let estado = '', estadoClase = '';
-        if (pagosRealizados === 0) {
+        if (estaPagado) {
+            estado = '✅ Pagado';
+            estadoClase = 'badge-success';
+        } else if (pagosRealizados === 0) {
             estado = '🔍´ Sin pagos';
             estadoClase = 'badge-danger';
         } else if (pagosRealizados < totalCuotas) {
@@ -724,23 +798,27 @@
                 estado = '✅ Al dí­a';
                 estadoClase = 'badge-success';
             } else {
-        estado = '⚠️ Atrasado';
+                estado = '⚠️ Atrasado';
                 estadoClase = 'badge-danger';
             }
         } else {
-            estado = '✅ Pagado';
-            estadoClase = 'badge-success';
+            // Ya se registraron todas las cuotas, pero el dinero cobrado no
+            // cubre el monto total del crédito (plan mal cuadrado).
+            estado = '⚠️ Saldo pendiente';
+            estadoClase = 'badge-danger';
         }
 
         document.getElementById('resumen_cliente_nombre').textContent = `${datosClienteActual.cliente} - ${datosClienteActual.equipo}`;
-        document.getElementById('resumen_cuotas_pagadas').textContent = `${pagosRealizados}/${totalCuotas}`;
+        const cuotasMostradas = estaPagado ? totalCuotas : pagosRealizados;
+        document.getElementById('resumen_cuotas_pagadas').textContent = `${cuotasMostradas}/${totalCuotas}`;
         document.getElementById('resumen_total_pagado').textContent = `${totalPagado.toFixed(2)} Bs.`;
-        document.getElementById('resumen_saldo_pendiente').textContent = `${saldoPendiente.toFixed(2)} Bs.`;
+        const saldoVisible = Math.abs(saldoPendiente) < 0.009 ? 0 : saldoPendiente;
+        document.getElementById('resumen_saldo_pendiente').textContent = `${saldoVisible.toFixed(2)} Bs.`;
         document.getElementById('resumen_proxima_cuota').textContent = proximaCuotaTexto;
         const estadoBadge = document.getElementById('resumen_estado');
         estadoBadge.textContent = estado;
         estadoBadge.className = `badge ${estadoClase}`;
-        const porcentaje = totalCuotas > 0 ? (pagosRealizados / totalCuotas) * 100 : 0;
+        const porcentaje = totalCuotas > 0 ? (cuotasMostradas / totalCuotas) * 100 : 0;
         document.getElementById('resumen_barra_progreso').style.width = `${Math.min(porcentaje, 100)}%`;
         panel.style.display = 'block';
     }
@@ -804,6 +882,11 @@
         if (!document.getElementById('c_nombre').value) return alert('Busca un cliente primero.');
         const numRecibo = document.getElementById('recibo_num').value;
         if (!numRecibo || numRecibo === '000000') return alert('Espera a que se genere el número de recibo.');
+        if (datosClienteActual && datosClienteActual.montoTotal != null
+            && calcularSaldoPendiente(historialCompleto, datosClienteActual.montoTotal) <= 0.009) {
+            alert('Este crédito ya está pagado o no tiene saldo pendiente. No se registró otro pago.');
+            return;
+        }
 
         if (!/^\d+$/.test(ci)) {
             alert('El CI del cliente no es numérico. Por favor, busca el cliente nuevamente.');
@@ -1919,8 +2002,10 @@
         const qrSize = 22;
         try {
             const qrContainer = document.createElement('div');
+            const rutaVerificacion = item.verificacion_path || '';
+            if (!rutaVerificacion) throw new Error('El recibo no tiene enlace de verificación firmado');
             new QRCode(qrContainer, {
-                text: "https://sistema-cobranzas-gy7v.onrender.com/verificar/" + String(item.num_recibo || item.id).replace(/202\d-\d{2}-\d{2}T.*$/, '').trim(),
+                text: new URL(rutaVerificacion, window.location.origin).href,
                 width: 400, height: 400,
                 colorDark: "#0F4C5C", colorLight: "#FFFFFF",
                 correctLevel: QRCode.CorrectLevel.M

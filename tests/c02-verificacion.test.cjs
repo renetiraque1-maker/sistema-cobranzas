@@ -1,8 +1,8 @@
 'use strict';
 
-// C-02: la verificación pública debe mostrar los datos del recibo como texto,
-// nunca como HTML. Usa el servidor Express real con Supabase simulado.
-// No se conecta a Supabase ni modifica datos.
+// C-02/A-01: la verificación pública firmada muestra la constancia completa,
+// escapada como texto y nunca como HTML. Usa el servidor Express real con
+// Supabase simulado. No se conecta a Supabase ni modifica datos.
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,6 +11,12 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const dbPath = require.resolve(path.join(root, 'db.js'));
 const serverPath = require.resolve(path.join(root, 'server.js'));
+const { rutaVerificacionRecibo } = require(path.join(root, 'lib', 'verificacion.js'));
+
+// Secreto solo de prueba: se fija antes de cargar server.js. dotenv no pisa
+// variables ya definidas en process.env.
+process.env.VERIFICACION_SECRET = 'secreto-solo-de-prueba-c02';
+process.env.VERIFICACION_MAX_INTENTOS = '100';
 
 const XSS = '<img src=x onerror="globalThis.__xss=1">';
 
@@ -69,14 +75,14 @@ before(async () => {
   server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
-  url = 'http://127.0.0.1:' + server.address().port + '/verificar/' + recibo.id;
+  url = 'http://127.0.0.1:' + server.address().port + rutaVerificacionRecibo(recibo.id);
 });
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-test('C-02: /verificar/:id escapa nombre, CI, recibo, monto y estado (no devuelve HTML inoculado)', async () => {
+test('C-02/A-01: /verificar/:id firmado escapa los datos (no devuelve HTML inoculado)', async () => {
   const r = await fetch(url);
   const html = await r.text();
   assert.equal(r.status, 200);

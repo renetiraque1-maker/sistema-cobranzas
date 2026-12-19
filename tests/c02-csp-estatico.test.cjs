@@ -46,7 +46,7 @@ test('C-02 CSP: todos los data-control de Cobranzas apuntan a funciones globales
   assert.ok(nombres.length >= 30, 'Debe haber controles data-control en la vista');
   const faltantes = nombres.filter(nombre => typeof app.contexto[nombre] !== 'function');
   assert.deepEqual(faltantes, [], 'data-control sin función global: ' + faltantes.join(', '));
-  for (const id of ['buscar_ci', 'c_cuota', 'buscar_historial', 'cat_equipo_select', 'prof_categoria', 'prof_modelo', 'prof_precio_base', 'prof_porcentaje', 'prof_cuota_inicial', 'prof_num_cuotas']) {
+  for (const id of ['buscar_ci', 'c_cuota', 'buscar_historial', 'cat_equipo_select', 'prof_categoria', 'prof_modelo', 'prof_precio_base', 'prof_porcentaje', 'prof_cuota_inicial', 'prof_num_cuotas', 'nc_cuota_inicial']) {
     assert.ok(html.includes('id="' + id + '"'), 'Falta el id especial ' + id);
   }
 });

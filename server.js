@@ -9,6 +9,8 @@ const path = require('path');
 const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
+const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
+const { validarPlanCredito, capitalRequerido } = require('./lib/creditos');
 
 // Alias para compatibilidad con rutas existentes
 const supabase = supabaseAdmin;
@@ -166,7 +168,8 @@ const mapearProducto = (p) => ({
         telefono: p.telefono, marcaModelo: p.marca_modelo, imei: p.imei,
         telefono: p.telefono,
     totalCuotas: p.total_cuotas, fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin,
-    cuotaMonto: p.cuota_monto, montoTotal: p.monto_total, activo: p.activo,
+    cuotaMonto: p.cuota_monto, cuotaInicial: p.cuota_inicial == null ? 0 : p.cuota_inicial,
+    montoTotal: p.monto_total, activo: p.activo,
     precioCostoBruto: p.precio_costo_bruto, ganancia: p.ganancia,
     origenCapital: p.origen_capital, capitalUtilizado: p.capital_utilizado
 });
@@ -175,8 +178,9 @@ const mapearCobranza = (c) => ({
     id: c.id, num_recibo: c.num_recibo, ci: c.ci, cliente: c.cliente,
     direccion: c.direccion, equipo: c.equipo, marcaModelo: c.marca_modelo,
     imei: c.imei, cuota: c.cuota, mes: c.mes, estadoCuota: c.estado_cuota,
-    montoLiteral: c.monto_literal, observaciones: c.observaciones, fecha: c.fecha
-});
+    montoLiteral: c.monto_literal, observaciones: c.observaciones, fecha: c.fecha,
+    verificacion_path: rutaVerificacionRecibo(c.id)
+    });
 
 // C-02: todos los datos que llegan a una plantilla HTML deben escapar estos
 // caracteres, tanto en texto como dentro de atributos entre comillas.
@@ -256,6 +260,13 @@ app.post('/agregar-cliente', authenticate, authorize(['SUPER_USUARIO']), async (
     const montoTotal = parseFloat(p.montoTotal) || 0;
     const costo = parseFloat(p.precioCostoBruto) || 0;
     if (montoTotal <= costo) return res.status(400).json({ error: 'Monto total debe ser mayor que costo' });
+    const totalCuotas = Number(p.totalCuotas);
+    const cuotaMonto = Number(p.cuotaMonto);
+    const cuotaInicial = p.cuotaInicial === undefined || p.cuotaInicial === null || p.cuotaInicial === ''
+        ? 0
+        : Number(p.cuotaInicial);
+    const errorPlan = validarPlanCredito({ montoTotal, cuotaInicial, cuotaMonto, totalCuotas });
+    if (errorPlan) return res.status(400).json({ error: errorPlan });
     const ganancia = montoTotal - costo;
     if (p.origenCapital === 'Capital Abonado') {
         if ((await getCapitalDisponible()) < costo)
@@ -269,9 +280,9 @@ app.post('/agregar-cliente', authenticate, authorize(['SUPER_USUARIO']), async (
         equipo: p.equipo,
         telefono: p.telefono, marca_modelo: p.marcaModelo, imei: p.imei,
         telefono: p.telefono,
-        total_cuotas: parseInt(p.totalCuotas) || 0,
+        total_cuotas: totalCuotas,
         fecha_inicio: p.fechaInicio || null, fecha_fin: p.fechaFin || null,
-        cuota_monto: parseFloat(p.cuotaMonto) || 0, monto_total: montoTotal,
+        cuota_monto: cuotaMonto, cuota_inicial: cuotaInicial, monto_total: montoTotal,
         activo: true, fecha_registro: new Date().toISOString(),
         precio_costo_bruto: costo, ganancia, origen_capital: p.origenCapital,
         capital_utilizado: costo
@@ -428,7 +439,10 @@ app.post('/admin/create-user', authenticate, authorize(['SUPER_USUARIO']), async
 // ---------- ACTUALIZAR CLIENTE ----------
 app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
     const id = parseInt(req.params.id);
-    const { precioCostoBruto, origenCapital, montoTotal, telefono } = req.body;
+    const {
+        precioCostoBruto, origenCapital, montoTotal, telefono,
+        totalCuotas, cuotaMonto, cuotaInicial, fechaInicio, fechaFin
+    } = req.body;
     if (precioCostoBruto !== undefined && (isNaN(precioCostoBruto) || parseFloat(precioCostoBruto) < 0))
         return res.status(400).json({ error: 'Costo inválido' });
     if (origenCapital && !['Capital Abonado','Reinversion'].includes(origenCapital))
@@ -445,21 +459,35 @@ app.put('/actualizar-cliente/:id', authenticate, authorize(['SUPER_USUARIO']), a
     const nO = origenCapital || oA;
     const nG = nM - nC;
     if (nG < 0) return res.status(400).json({ error: 'Monto debe ser mayor a costo' });
-    const delta = nC - cA;
-    if ((nO !== oA || delta > 0) && delta > 0) {
-        if (nO === 'Capital Abonado') {
-            const d = await getCapitalDisponible();
-            if (d < delta) return res.status(400).json({ error: `Capital insuficiente (disp: ${d.toFixed(2)})` });
-        } else {
-            const d = await getGananciaDisponible();
-            if (d < delta) return res.status(400).json({ error: `Ganancia insuficiente (disp: ${d.toFixed(2)})` });
+    const nTotalCuotas = totalCuotas !== undefined ? Number(totalCuotas) : Number(actual.total_cuotas);
+    const nCuotaMonto = cuotaMonto !== undefined ? Number(cuotaMonto) : Number(actual.cuota_monto);
+    const nCuotaInicial = cuotaInicial !== undefined ? Number(cuotaInicial ?? 0) : Number(actual.cuota_inicial || 0);
+    const nFechaInicio = fechaInicio !== undefined ? fechaInicio : actual.fecha_inicio;
+    const nFechaFin = fechaFin !== undefined ? fechaFin : actual.fecha_fin;
+    const errorPlan = validarPlanCredito({
+        montoTotal: nM, cuotaInicial: nCuotaInicial, cuotaMonto: nCuotaMonto, totalCuotas: nTotalCuotas
+    });
+    if (errorPlan) return res.status(400).json({ error: errorPlan });
+    // A-02: si cambia el origen hay que respaldar el costo completo con el
+    // nuevo origen, no solo el aumento. Si el origen no cambia, se valida el
+    // aumento (el costo actual ya estaba descontado del disponible).
+    const requerido = capitalRequerido(cA, nC, oA, nO);
+    if (requerido > 0) {
+        const d = nO === 'Capital Abonado' ? await getCapitalDisponible() : await getGananciaDisponible();
+        if (d + 0.000001 < requerido) {
+            const etiqueta = nO === 'Capital Abonado' ? 'Capital' : 'Ganancia';
+            return res.status(400).json({
+                error: `${etiqueta} insuficiente (disponible: ${d.toFixed(2)}, requerido: ${requerido.toFixed(2)})`
+            });
         }
     }
     const nTel = telefono !== undefined ? String(telefono).trim() : (actual.telefono || '');
     const upd = {
         precio_costo_bruto: nC, monto_total: nM, origen_capital: nO,
         ganancia: nG, capital_utilizado: nC,
-        telefono: nTel
+        telefono: nTel,
+        total_cuotas: nTotalCuotas, cuota_monto: nCuotaMonto, cuota_inicial: nCuotaInicial,
+        fecha_inicio: nFechaInicio, fecha_fin: nFechaFin
     };
     const { data, error } = await supabase.from('productos').update(upd).eq('id', id).select();
     if (error) return res.status(500).json({ error: error.message });
@@ -507,42 +535,64 @@ app.delete('/catalogo/eliminar/:id', authenticate, authorize(['SUPER_USUARIO']),
 });
 
 
-// Ruta pública para verificar recibos (QR)
+// Ruta pública para verificar recibos (QR firmado, datos minimizados)
+const verificacionLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number(process.env.VERIFICACION_MAX_INTENTOS) || 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: 'Demasiadas consultas de verificación. Intenta nuevamente más tarde.'
+});
 
-// Ruta pública para verificar recibos (QR)
-app.get('/verificar/:id', async (req, res) => {
+function paginaVerificacionInvalida() {
+    return `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Verificación no disponible</title>
+        <style>
+            body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f8f8; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+            .card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 400px; text-align: center; border-top: 6px solid #0F766E; }
+            .icon { font-size: 50px; margin-bottom: 10px; }
+            h1 { color: #0F766E; font-size: 22px; margin-bottom: 5px; }
+            p { color: #64748B; font-size: 14px; line-height: 1.5; }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="icon">🔒</div>
+            <h1>Verificación no disponible</h1>
+            <p>El enlace no es válido o el comprobante no está disponible. Solicita un comprobante actualizado.</p>
+        </div>
+    </body>
+    </html>`;
+}
+
+app.get('/verificar/:id', verificacionLimiter, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
-        let param = req.params.id;
-        // Si el parámetro trae una fecha pegada (ej. 0001512026-12-10T...), la limpiamos
-        param = param.replace(/202\d-\d{2}-\d{2}T.*$/, '').trim();
-        let data = null;
-        let error = null;
-
-        // Buscar por ID numérico
-        if (!isNaN(param)) {
-            const resId = await supabase.from('cobranzas').select('*').eq('id', parseInt(param)).single();
-            data = resId.data;
-            error = resId.error;
+        const idTexto = String(req.params.id || '');
+        if (!/^[1-9]\d{0,15}$/.test(idTexto) || !firmaValidaRecibo(idTexto, req.query.firma)) {
+            return res.status(404).send(paginaVerificacionInvalida());
         }
+        const id = Number(idTexto);
+        if (!Number.isSafeInteger(id)) return res.status(404).send(paginaVerificacionInvalida());
 
-        // Si no se encontró o no es numérico, buscar por num_recibo
-        if (!data || error) {
-            const resRecibo = await supabase.from('cobranzas').select('*').eq('num_recibo', param).single();
-            data = resRecibo.data;
-            error = resRecibo.error;
-        }
+        // Solo un enlace firmado (el del QR) llega hasta aquí. Mostramos la
+        // constancia completa, igual que antes, para que el cliente la entienda.
+        const { data, error } = await supabase.from('cobranzas')
+            .select('id, num_recibo, cliente, ci, cuota, estado_cuota, fecha').eq('id', id).single();
+        if (error || !data) return res.status(404).send(paginaVerificacionInvalida());
 
-        // Si no hay datos, error 404
-        if (error || !data) {
-            console.log("❌ Verificación fallida para:", param);
-            return res.status(404).send('<h1 style="color:red; text-align:center; margin-top:50px;">Recibo no encontrado o inválido</h1>');
-        }
-
-        const fechaLocal = new Date(data.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
+        const fecha = new Date(data.fecha);
+        const fechaLocal = Number.isNaN(fecha.getTime())
+            ? '—'
+            : fecha.toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
 
         res.send(`
             <!DOCTYPE html>
-            <html>
+            <html lang="es">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -565,21 +615,21 @@ app.get('/verificar/:id', async (req, res) => {
                     <div class="icon">✅</div>
                     <h1>Pago Verificado</h1>
                     <div class="subtitle">Integración Tecnológica</div>
-                    
+
                     <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${escapeHtml(data.num_recibo)}</span></div>
                     <div class="data-row"><span class="label">Cliente:</span> <span class="value">${escapeHtml(data.cliente)}</span></div>
                     <div class="data-row"><span class="label">C.I.:</span> <span class="value">${escapeHtml(data.ci)}</span></div>
                     <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${escapeHtml(data.cuota)} Bs.</span></div>
                     <div class="data-row"><span class="label">Estado:</span> <span class="value">${escapeHtml(data.estado_cuota)}</span></div>
                     <div class="data-row"><span class="label">Fecha:</span> <span class="value">${escapeHtml(fechaLocal)}</span></div>
-                    
+
                     <div class="footer">Este comprobante es válido como constancia de pago.</div>
                 </div>
             </body>
             </html>
         `);
     } catch (err) {
-        console.error(err);
+        console.error('Error al verificar el recibo');
         res.status(500).send('<h1>Error al verificar el recibo</h1>');
     }
 });
