@@ -877,7 +877,7 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Producción: `/login`, `/` y `/ventas.html` respondieron HTTP 200 sin handlers inline; `/js/login.js`, `/js/controles-cobranzas.js`, `/js/ventas.js` y `/js/app.js` respondieron 200 con el código nuevo. La cabecera `Content-Security-Policy` está presente: `script-src` sin `'unsafe-inline'` ni `'unsafe-eval'` y `script-src-attr 'none'`; `/verificar/000000000` respondió 404 con CSP. Verificado sin sesión.
 - Pendiente: prueba funcional autenticada en navegador (clic real en los controles de Cobranzas, Ventas y PDFs). La validación de fondo de `/guardar-recibo` sigue correspondiendo a M-03.
 
-## Actualización 2026-12-19 — A-01: verificación pública firmada con constancia completa (local, pendiente publicar)
+## Actualización 2026-12-19 — A-01: verificación pública firmada con constancia completa (publicada en `a59f3b1`)
 
 ### Qué se cambió
 - `lib/verificacion.js`: firma HMAC-SHA256 del id del recibo. La clave se deriva de `VERIFICACION_SECRET` o, si no existe, de `SUPABASE_SERVICE_ROLE_KEY`. `rutaVerificacionRecibo(id)` genera `/verificar/<id>?firma=<hex>`; la comparación usa `timingSafeEqual`.
@@ -892,24 +892,29 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - El enlace firmado funciona como credencial: quien lo tiene ve la constancia completa (nombre, CI, monto, estado y fecha). No publicarlo; si se filtra, rotar `VERIFICACION_SECRET` invalida todos los QR firmados.
 - Si se rota `SUPABASE_SERVICE_ROLE_KEY` sin definir `VERIFICACION_SECRET`, cambia la clave derivada y los QR firmados anteriores dejan de validar. Antes de la rotación de C-03 conviene definir `VERIFICACION_SECRET` fijo en Render y en `.env` local.
 
-### Pendiente
-- Publicar y verificar en producción un enlace firmado nuevo (y que un enlace viejo sin firma ya no muestre datos).
+### Publicación
+- Publicado en `a59f3b1` (junto con las correcciones de créditos). Verificado por HTTP: un enlace sin firma devuelve 404 y uno firmado devuelve 200 con la constancia actualizada.
 - El QR del retiro no se verificó; queda fuera de A-01.
 
-## Actualización 2026-12-19 — auditoría de datos y primera corrección local de créditos
+## Actualización 2026-12-19 — auditoría de datos, corrección y publicación
 
 ### Contexto de la auditoría
 - Se revisó una exportación local de solo lectura de Supabase (153 filas: 15 productos, 94 cobranzas, 4 aportes, 5 retiros y tablas de Ventas). El archivo contiene datos personales reales: **no se agregó a Git y no se copiaron sus registros a este documento**.
 - Hallazgos confirmados en los datos: el “Capital Abonado disponible” da **−2,868.80 Bs**; la “ganancia disponible” de **766.14 Bs** usa utilidad esperada aún no cobrada; ocho créditos tienen planes que no coinciden con su monto total; las cuotas iniciales cobradas no se guardaban en `productos.cuota_inicial`; y las fechas de retiro muestran el desfase UTC/La Paz de A-03.
 - La revisión inicial fue de solo lectura. Después, con autorización expresa del propietario, se aplicó la corrección acotada que se detalla más abajo. No se modificaron saldos, montos de cuotas, orígenes, fechas ni cuentas de clientes.
 
-### Cambios locales de código (sin publicar)
+### Cambios de código publicados en `a59f3b1`
 - `lib/creditos.js`: `validarPlanCredito` rechaza planes imposibles (cuotas no positivas, cuota inicial negativa o igual al total, o cuotas que superan el saldo). Permite que la **última cuota absorba el redondeo**. `capitalRequerido` calcula el respaldo completo cuando cambia el origen y solo el aumento cuando el origen se mantiene.
 - `server.js`: `/agregar-cliente` guarda `cuota_inicial` y valida el plan; `mapearProducto` devuelve `cuotaInicial`; `/actualizar-cliente` acepta y persiste cuota inicial, número de cuotas, monto de cuota y fechas. La comprobación de A-02 usa `capitalRequerido`.
 - `public/js/app.js`: el alta y la edición envían la cuota inicial y todo el plan; la próxima cuota se calcula por el **primer número faltante** (acepta `CUOTA N°1` sin espacio); el estado “Pagado” exige saldo cero; si ya no hay saldo no se sugiere otra cuota y se bloquea el registro desde la interfaz; con todas las cuotas pagadas pero saldo pendiente se muestra “⚠️ Saldo pendiente”.
 - `public/index.html`: nuevo campo obligatorio `nc_cuota_inicial` (valor inicial 0).
 - Pruebas nuevas: `tests/creditos-reglas.test.cjs` (10) y `tests/creditos-ui.test.cjs` (7). Usan Supabase simulado o DOM simulado; ninguna usa red. `npm test` → **46/46**.
 - `node --check` de `server.js`, `lib/creditos.js`, `public/js/app.js`, `tests/creditos-reglas.test.cjs` y `tests/creditos-ui.test.cjs` → OK.
+
+### Publicación y verificación en producción
+- Commit `a59f3b1` creado en `main` y enviado a `origin/main` el 2026-12-19. Antes de publicar se guardó el parche en el respaldo privado; la suite estaba 46/46 y `git diff --check` pasó.
+- Por HTTP, `/js/app.js` ya contiene la nueva lógica de próxima cuota, saldo y QR firmado; `/index.html` contiene `nc_cuota_inicial`. Un enlace `/verificar/<id>` sin firma devuelve 404; el mismo id con firma válida devuelve 200 y muestra `PAGO AL CONTADO` en el recibo reclasificado. La cabecera CSP mantiene `script-src-attr 'none'`.
+- Pendiente: prueba funcional autenticada en navegador (formulario de cliente, edición, resumen y cobro). El despliegue se verificó por HTTP y con pruebas simuladas, no con una sesión real.
 
 ### Corrección de datos aplicada en producción (autorizada)
 - El propietario confirmó que las dos ventas ya cobradas al 100% (una ya inactiva y la otra todavía activa) son **ventas al contado sin contrato**. También confirmó, después de revisar, que **no hay ningún crédito otorgado sin cuota inicial**, y que no tiene los valores contractuales de los planes que no cuadran.
@@ -924,4 +929,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - **No se corrigieron los montos ni las fechas de los planes observados**, porque el propietario no tiene todavía los valores contractuales. Tampoco se tocaron los retiros de prueba ni las ventas/pagos del POS. No conviene recalcular deudas automáticamente.
 - La validación del plan permite una última cuota distinta por redondeo; por eso no rechaza todos los planes que la auditoría marcó como sospechosos. Con los datos actuales, el plan de total Bs 4,460, inicial Bs 372 y 12 cuotas de Bs 372 es imposible (última cuota −4.00) y quedará rechazado al intentar guardar una edición hasta que se confirme y corrija. Cada caso sigue requiriendo verificación con el contrato.
 - El archivo CSV de la auditoría quedó en la raíz del proyecto, ignorado por Git pero **no seguro para commit**: debe borrarse o moverse a un lugar privado al terminar.
-- Los cambios de código locales no se commitearon, no se publicaron y no se probaron todavía en un navegador real ni contra Supabase real. La corrección de datos sí se aplicó y verificó en Supabase real en la fecha indicada.
+- Los cambios de código se publicaron y verificaron por HTTP, pero no se probaron todavía con una sesión autenticada en un navegador real. La corrección de datos sí se aplicó y verificó en Supabase real en la fecha indicada.
