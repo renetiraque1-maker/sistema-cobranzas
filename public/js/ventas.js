@@ -32,7 +32,8 @@
   const fmtFecha = (iso) => {
     if (!iso) return '-';
     const d = new Date(iso);
-    return d.toLocaleDateString('es-BO') + ' ' + d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' }) + ' '
+      + d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/La_Paz' });
   };
   const esAdmin = () => state.role === 'SUPER_USUARIO' || state.role === 'USUARIO';
   const esSuper = () => state.role === 'SUPER_USUARIO';

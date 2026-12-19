@@ -930,3 +930,17 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - La validación del plan permite una última cuota distinta por redondeo; por eso no rechaza todos los planes que la auditoría marcó como sospechosos. Con los datos actuales, el plan de total Bs 4,460, inicial Bs 372 y 12 cuotas de Bs 372 es imposible (última cuota −4.00) y quedará rechazado al intentar guardar una edición hasta que se confirme y corrija. Cada caso sigue requiriendo verificación con el contrato.
 - El archivo CSV de la auditoría quedó en la raíz del proyecto, ignorado por Git pero **no seguro para commit**: debe borrarse o moverse a un lugar privado al terminar.
 - Los cambios de código se publicaron y verificaron por HTTP, pero no se probaron todavía con una sesión autenticada en un navegador real. La corrección de datos sí se aplicó y verificó en Supabase real en la fecha indicada.
+
+## Actualización 2026-12-19 — A-03: fechas en UTC y hora local de La Paz
+
+### Qué se corrigió
+- `lib/fechas.js` (nuevo): interpreta como UTC los timestamps de `cobranzas` que llegan sin zona, formatea fecha y hora en `America/La_Paz`, y construye rangos semirrecta de día y mes local. Un día local `D` va de `D 04:00 UTC` inclusive a `(D+1) 04:00 UTC` exclusivo. Bolivia no tiene horario de verano.
+- `server.js`: `/historial`, `/todas-cobranzas` y los demás usos de `mapearCobranza` entregan `fecha` como ISO UTC con sufijo `Z`. `/verificar/:id` interpreta la fecha de la base como UTC antes de mostrarla. `/deudores` usa el mes local actual por defecto y compara `fecha >= inicio local UTC` y `fecha < inicio del día siguiente`; antes usaba el día en UTC y un límite superior inclusivo a medianoche que perdía cobros del último día. La validación de “solo del día actual” al eliminar un recibo usa el mismo helper local.
+- `routes/ventas.js`: las listas y reportes con `desde`/`hasta` usan los mismos límites UTC de La Paz y `<` el día siguiente. Antes comparaban un `timestamptz` contra `T00:00:00`/`T23:59:59` sin zona.
+- `public/js/app.js`: valores por defecto de fechas de reporte, deudores y retiros, hora de retiro y nombre de PDF se calculan en La Paz; el filtro del reporte compara el día local (no el UTC); “es hoy” y los meses transcurridos del resumen usan el día local; las emisiones de PDF/WhatsApp muestran la zona de La Paz.
+- `public/js/ventas.js`: `fmtFecha` formatea fecha y hora en `America/La_Paz`.
+- Pruebas nuevas: `tests/fechas-zona.test.cjs` (7) con utilidades puras, servidor real con Supabase simulado, filtros de Ventas y DOM simulado. `npm test` → **53/53**; `node --check` de los archivos modificados → OK. No hubo cambios de esquema ni de datos por A-03.
+
+### Límites
+- No se corrigieron fechas históricas ya guardadas (por ejemplo, retiros con `fecha` un día adelantada); el arreglo evita que se sigan generando y corrige la visualización/filtros. Las fechas de inicio/fin de créditos siguen pendientes de verificación contractual.
+- La normalización supone que los `timestamp without time zone` de `cobranzas` fueron guardados en UTC, como hace el código actual. No se migró la columna a `timestamptz`.

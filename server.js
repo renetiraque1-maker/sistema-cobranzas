@@ -11,6 +11,9 @@ const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
 const { validarPlanCredito, capitalRequerido } = require('./lib/creditos');
+const {
+    interpretarUTC, normalizarUTC, fechaLocalISO, partesFechaLocal, rangoMesLocal
+} = require('./lib/fechas');
 
 // Alias para compatibilidad con rutas existentes
 const supabase = supabaseAdmin;
@@ -178,7 +181,8 @@ const mapearCobranza = (c) => ({
     id: c.id, num_recibo: c.num_recibo, ci: c.ci, cliente: c.cliente,
     direccion: c.direccion, equipo: c.equipo, marcaModelo: c.marca_modelo,
     imei: c.imei, cuota: c.cuota, mes: c.mes, estadoCuota: c.estado_cuota,
-    montoLiteral: c.monto_literal, observaciones: c.observaciones, fecha: c.fecha,
+    montoLiteral: c.monto_literal, observaciones: c.observaciones,
+    fecha: normalizarUTC(c.fecha) || c.fecha,
     verificacion_path: rutaVerificacionRecibo(c.id)
     });
 
@@ -321,17 +325,8 @@ app.delete('/cobranza/:id', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
     const { data: c, error: e1 } = await supabase.from('cobranzas').select('fecha').eq('id', id).single();
     if (e1 || !c) return res.status(404).json({ error: 'No encontrada' });
 
-    const fechaStr = String(c.fecha);
-    const fechaSegura = fechaStr.endsWith('Z') || fechaStr.includes('+') ? fechaStr : fechaStr + 'Z';
-    const fechaBD = new Date(fechaSegura);
-    const fechaHoy = new Date();
-
-    // Forzar formato YYYY-MM-DD para comparar exactamente el día
-    const opciones = { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' };
-    const diaBD = fechaBD.toLocaleDateString('en-CA', opciones);
-    const diaHoy = fechaHoy.toLocaleDateString('en-CA', opciones);
-
-    if (diaBD !== diaHoy) {
+    // Se compara el día local de La Paz de la base contra el día local actual.
+    if (fechaLocalISO(c.fecha) !== fechaLocalISO(new Date())) {
         return res.status(403).json({ error: 'Solo del día actual' });
     }
 
@@ -341,14 +336,15 @@ app.delete('/cobranza/:id', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
 });
 
 app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {
-    const y = parseInt(req.query.anio) || new Date().getFullYear();
-    const m = parseInt(req.query.mes) || (new Date().getMonth() + 1);
-    const f1 = new Date(y, m - 1, 1).toISOString().split('T')[0];
-    const f2 = new Date(y, m, 0).toISOString().split('T')[0];
+    const hoy = partesFechaLocal(new Date());
+    const y = Number.isInteger(Number(req.query.anio)) && req.query.anio ? Number(req.query.anio) : hoy.anio;
+    const m = Number.isInteger(Number(req.query.mes)) && req.query.mes ? Number(req.query.mes) : hoy.mes;
+    const rango = rangoMesLocal(y, m);
+    if (!rango) return res.status(400).json({ error: 'Mes o año inválidos' });
     const { data: prods, error: e1 } = await supabase.from('productos').select('*').eq('activo', true);
     if (e1) return res.status(500).json({ error: e1.message });
     const { data: cobs, error: e2 } = await supabase.from('cobranzas')
-        .select('ci, fecha').gte('fecha', f1).lte('fecha', f2);
+        .select('ci, fecha').gte('fecha', rango.inicio).lt('fecha', rango.finExclusivo);
     if (e2) return res.status(500).json({ error: e2.message });
     const pagaron = new Set(cobs.map(c => c.ci));
     res.json(prods.filter(p => !pagaron.has(p.ci)).map(mapearProducto));
@@ -585,8 +581,8 @@ app.get('/verificar/:id', verificacionLimiter, async (req, res) => {
             .select('id, num_recibo, cliente, ci, cuota, estado_cuota, fecha').eq('id', id).single();
         if (error || !data) return res.status(404).send(paginaVerificacionInvalida());
 
-        const fecha = new Date(data.fecha);
-        const fechaLocal = Number.isNaN(fecha.getTime())
+        const fecha = interpretarUTC(data.fecha);
+        const fechaLocal = !fecha
             ? '—'
             : fecha.toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
 

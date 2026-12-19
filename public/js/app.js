@@ -51,6 +51,30 @@
         const coincidencia = texto.match(/^CUOTA\s*N\s*[°º]\s*(\d+)$/);
         return coincidencia ? Number(coincidencia[1]) : null;
     }
+    // A-03: fechas visibles y valores por defecto se calculan en La Paz,
+    // independientemente de la zona horaria configurada en el navegador.
+    function fechaLocalISO(valor = new Date()) {
+        const fecha = valor instanceof Date ? valor : new Date(valor);
+        if (Number.isNaN(fecha.getTime())) return '';
+        const partes = {};
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(fecha).forEach(parte => {
+            if (parte.type !== 'literal') partes[parte.type] = parte.value;
+        });
+        return `${partes.year}-${partes.month}-${partes.day}`;
+    }
+    function horaLocalHHMM(valor = new Date()) {
+        const fecha = valor instanceof Date ? valor : new Date(valor);
+        if (Number.isNaN(fecha.getTime())) return '';
+        const partes = {};
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/La_Paz', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(fecha).forEach(parte => {
+            if (parte.type !== 'literal') partes[parte.type] = parte.value;
+        });
+        return `${partes.hour}:${partes.minute}`;
+    }
     // Logo incrustado en Base64 para PDFs
     const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."; // (Aquí va tu string gigante de base64)
 
@@ -194,14 +218,13 @@
         obtenerSiguienteRecibo();
         colocarMesActual();
         const hoy = new Date();
-        const hace30 = new Date();
-        hace30.setDate(hoy.getDate() - 30);
-        document.getElementById('reporte_fecha_desde').value = hace30.toISOString().split('T')[0];
-        document.getElementById('reporte_fecha_hasta').value = hoy.toISOString().split('T')[0];
-        document.getElementById('deudores_mes').value = hoy.getMonth() + 1;
-        document.getElementById('deudores_anio').value = hoy.getFullYear();
-        document.getElementById('ret_fecha').value = hoy.toISOString().split('T')[0];
-        document.getElementById('ret_hora').value = hoy.toTimeString().slice(0,5);
+        document.getElementById('reporte_fecha_desde').value = fechaLocalISO(new Date(hoy.getTime() - 30 * 86400000));
+        document.getElementById('reporte_fecha_hasta').value = fechaLocalISO(hoy);
+        const [anioLocal, mesLocal] = fechaLocalISO(hoy).split('-').map(Number);
+        document.getElementById('deudores_mes').value = mesLocal;
+        document.getElementById('deudores_anio').value = anioLocal;
+        document.getElementById('ret_fecha').value = fechaLocalISO(hoy);
+        document.getElementById('ret_hora').value = horaLocalHHMM(hoy);
     };
 
     // ============================================================
@@ -267,7 +290,7 @@
 
     function colocarMesActual() {
         const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-        document.getElementById('c_mes').value = meses[new Date().getMonth()];
+        document.getElementById('c_mes').value = meses[Number(fechaLocalISO(new Date()).slice(5, 7)) - 1];
     }
 
     // ============================================================
@@ -728,8 +751,7 @@
         const hoy = new Date();
         lista.forEach((item) => {
             const f = new Date(item.fecha).toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
-            const fechaItem = new Date(item.fecha);
-            const esHoy = fechaItem.toDateString() === hoy.toDateString();
+            const esHoy = fechaLocalISO(item.fecha) === fechaLocalISO(hoy);
             const id = escapeHtml(item.id);
             const botonEliminar = esHoy
                 ? `<button class="btn btn-danger btn-small" data-accion="eliminar" data-id="${id}"><i class="fas fa-trash"></i></button>`
@@ -790,9 +812,11 @@
             estado = '🔍´ Sin pagos';
             estadoClase = 'badge-danger';
         } else if (pagosRealizados < totalCuotas) {
-            const hoy = new Date();
-            const fechaInicio = new Date(datosClienteActual.fechaInicio);
-            const mesesTranscurridos = (hoy.getFullYear() - fechaInicio.getFullYear()) * 12 + (hoy.getMonth() - fechaInicio.getMonth());
+            const [anioHoy, mesHoy] = fechaLocalISO(new Date()).split('-').map(Number);
+            const [anioInicio, mesInicio] = String(datosClienteActual.fechaInicio || '').slice(0, 10).split('-').map(Number);
+            const mesesTranscurridos = Number.isFinite(anioInicio) && Number.isFinite(mesInicio)
+                ? (anioHoy - anioInicio) * 12 + (mesHoy - mesInicio)
+                : 0;
             const cuotasEsperadas = Math.min(mesesTranscurridos + 1, totalCuotas);
             if (pagosRealizados >= cuotasEsperadas) {
                 estado = '✅ Al dí­a';
@@ -1029,7 +1053,7 @@
         doc.setFontSize(7.5); doc.setTextColor(...COLOR_AZUL);
         doc.text("INTEGRACIÓN TECNOLÓGICA", xDerecha, y + 14, { align: "right" });
 
-        const fechaHoy = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' });
+        const fechaHoy = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/La_Paz' });
         doc.setFillColor(254, 242, 242); doc.setDrawColor(252, 165, 165);
         doc.roundedRect(xDerecha - 45, y + 16, 45, 6.5, 3, 3, 'FD');
         doc.setFontSize(8); doc.setTextColor(...COLOR_ROJO);
@@ -1171,7 +1195,7 @@
         const hasta = document.getElementById('reporte_fecha_hasta').value;
         reporteFiltrados = reporteDatos.filter(item => {
             if (!item.fecha) return true;
-            const fechaStr = new Date(item.fecha).toISOString().split('T')[0];
+            const fechaStr = fechaLocalISO(item.fecha);
             if (desde && fechaStr < desde) return false;
             if (hasta && fechaStr > hasta) return false;
             return true;
@@ -1181,10 +1205,8 @@
 
     function limpiarFiltrosReporte() {
         const hoy = new Date();
-        const hace30 = new Date();
-        hace30.setDate(hoy.getDate() - 30);
-        document.getElementById('reporte_fecha_desde').value = hace30.toISOString().split('T')[0];
-        document.getElementById('reporte_fecha_hasta').value = hoy.toISOString().split('T')[0];
+        document.getElementById('reporte_fecha_desde').value = fechaLocalISO(new Date(hoy.getTime() - 30 * 86400000));
+        document.getElementById('reporte_fecha_hasta').value = fechaLocalISO(hoy);
         filtrarReporte();
     }
 
@@ -1224,7 +1246,7 @@
     function enviarReporteWhatsApp() {
         if (reporteFiltrados.length === 0) return alert('No hay datos para enviar.');
         let totalMonto = 0;
-        let mensaje = `*INTEGRACIí“N TECNOLí“GICA - REPORTE DE COBRANZAS*%0A%0A*Fecha:* ${new Date().toLocaleDateString('es-BO')}%0A*Total Pagos:* ${reporteFiltrados.length}`;
+        let mensaje = `*INTEGRACIí“N TECNOLí“GICA - REPORTE DE COBRANZAS*%0A%0A*Fecha:* ${new Date().toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' })}%0A*Total Pagos:* ${reporteFiltrados.length}`;
         reporteFiltrados.forEach(item => { totalMonto += parseFloat(item.cuota) || 0; });
         mensaje += `%0A*Monto Total:* ${totalMonto.toFixed(2)} Bs.%0A%0A*RESUMEN DE PAGOS:*%0A`;
         reporteFiltrados.forEach((item, index) => {
@@ -1241,7 +1263,7 @@
         const desde = document.getElementById('reporte_fecha_desde').value;
         const hasta = document.getElementById('reporte_fecha_hasta').value;
         const periodo = `${desde || 'Inicio'} - ${hasta || 'Actualidad'}`;
-        const fechaEmision = new Date().toLocaleString('es-BO');
+        const fechaEmision = new Date().toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
 
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
@@ -1406,7 +1428,7 @@
             doc.text(`Monto Total: ${totalMonto.toFixed(2)} Bs.`, margenX + 50, finalY);
             doc.text(`Clientes con Pagos: ${totalClientes}`, margenX + 100, finalY);
 
-            doc.save(`Reporte_Cobranzas_${new Date().toISOString().split('T')[0]}.pdf`);
+            doc.save(`Reporte_Cobranzas_${fechaLocalISO(new Date())}.pdf`);
         });
     }
 
@@ -1485,8 +1507,8 @@
         }
         document.getElementById('modalRetiro').style.display = 'flex';
         const hoy = new Date();
-        document.getElementById('ret_fecha').value = hoy.toISOString().split('T')[0];
-        document.getElementById('ret_hora').value = hoy.toTimeString().slice(0,5);
+        document.getElementById('ret_fecha').value = fechaLocalISO(hoy);
+        document.getElementById('ret_hora').value = horaLocalHHMM(hoy);
         document.getElementById('ret_persona').value = '';
         document.getElementById('ret_monto').value = '';
         document.getElementById('ret_obs').value = '';
@@ -2575,7 +2597,7 @@ async function generarPDFProformaGlobal() {
     doc.line(col2 - 3, y, col2 - 3, y + altoCliente);
     doc.line(col3 - 3, y, col3 - 3, y + altoCliente);
 
-    const fecha = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' });
+    const fecha = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/La_Paz' });
     doc.setFontSize(8);
     
     doc.setFont("helvetica", "bold"); doc.setTextColor(...COLOR_TEXTO);

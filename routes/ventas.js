@@ -4,6 +4,7 @@
 
 const express = require('express');
 const { supabaseAdmin } = require('../db');
+const { rangoDiaLocal } = require('../lib/fechas');
 
 module.exports = function createVentasRouter({ authenticate, authorize }) {
   const router = express.Router();
@@ -232,8 +233,16 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
         query = query.eq('usuario_id', usuario_id);
       }
 
-      if (desde) query = query.gte('fecha', `${desde}T00:00:00`);
-      if (hasta) query = query.lte('fecha', `${hasta}T23:59:59`);
+      // A-03: los límites se construyen para el día local de La Paz y se
+      // comparan como instantes UTC contra v_ventas.fecha (timestamptz).
+      if (desde) {
+        const rango = rangoDiaLocal(desde);
+        if (rango) query = query.gte('fecha', rango.inicio);
+      }
+      if (hasta) {
+        const rango = rangoDiaLocal(hasta);
+        if (rango) query = query.lt('fecha', rango.finExclusivo);
+      }
       if (estado && ['pendiente', 'pagada', 'anulada'].includes(estado)) query = query.eq('estado', estado);
       if (q && q.trim()) {
         const term = q.trim().replace(/[%_]/g, '');
@@ -502,8 +511,14 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const { desde, hasta } = req.query;
       let qVentas = supabaseAdmin.from('v_ventas').select('id, total, estado, fecha, usuario_id');
       if (esVentasRole(req.user.role)) qVentas = qVentas.eq('usuario_id', req.user.id);
-      if (desde) qVentas = qVentas.gte('fecha', `${desde}T00:00:00`);
-      if (hasta) qVentas = qVentas.lte('fecha', `${hasta}T23:59:59`);
+      if (desde) {
+        const rango = rangoDiaLocal(desde);
+        if (rango) qVentas = qVentas.gte('fecha', rango.inicio);
+      }
+      if (hasta) {
+        const rango = rangoDiaLocal(hasta);
+        if (rango) qVentas = qVentas.lt('fecha', rango.finExclusivo);
+      }
       const { data: ventas, error: vErr } = await qVentas;
       if (vErr) return res.status(500).json({ error: vErr.message });
 
