@@ -989,3 +989,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 ### Límites
 - El control de capital ya es compartido por alta, edición y retiros. `/capital/aporte` no toma el bloqueo porque solo aumenta el capital; una carrera con un retiro/alta podría provocar un rechazo transitorio, no una sobreasignación.
 - La ganancia disponible sigue basada en ganancias esperadas; la política contable queda para definición del propietario/contador. Pendiente prueba autenticada de alta y retiro reales tras el despliegue.
+- Publicado: commit `8103653` en `main` y `origin/main` (2026-12-19), con las RPC ya aplicadas en Supabase. `npm test` → **57/57**; `git diff --check` y `node --check` → OK. Las tres RPC quedaron visibles por PostgREST y con ejecución únicamente para `service_role`. No se hizo una prueba autenticada de alta/retiro en Render.
