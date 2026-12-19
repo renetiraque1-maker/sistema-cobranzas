@@ -944,3 +944,9 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 ### Límites
 - No se corrigieron fechas históricas ya guardadas (por ejemplo, retiros con `fecha` un día adelantada); el arreglo evita que se sigan generando y corrige la visualización/filtros. Las fechas de inicio/fin de créditos siguen pendientes de verificación contractual.
 - La normalización supone que los `timestamp without time zone` de `cobranzas` fueron guardados en UTC, como hace el código actual. No se migró la columna a `timestamptz`.
+
+### Publicación y verificación en producción
+- Commit `84178ce` publicado en `main` el 2026-12-19. `npm test` → **53/53** antes de publicar; `git diff --check` y `node --check` → OK.
+- Por HTTP, `/js/app.js` ya contiene `fechaLocalISO` y `horaLocalHHMM`; `/js/ventas.js` usa `timeZone: 'America/La_Paz'`. Ya no quedan conversiones de “hoy” con `toISOString().split('T')[0]` en `app.js`.
+- Prueba con un recibo cuya `fecha` UTC cae entre las 00:00 y las 03:59: el enlace firmado de producción devuelve 200 y muestra la fecha/hora de Bolivia esperada (día anterior). Antes del despliegue se veía la hora UTC cruda.
+- No se modificaron datos ni esquema en esta corrección. Pendiente: prueba autenticada en navegador de filtros de deudores, reportes y retiros; y verificación contractual de fechas históricas de inicio/fin de créditos.
