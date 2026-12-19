@@ -1016,4 +1016,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 
 - `npm run verify` ya no llama al inexistente `_verify-sistema.ps1`: ejecuta `node --check` sobre `server.js`, `db.js`, `routes/ventas.js`, `public/js/app.js`, `public/js/ventas.js` y las utilidades `lib/verificacion.js`, `lib/creditos.js`, `lib/fechas.js`, y después `npm test`.
 - Se eliminó `npm run fix`, que apuntaba al inexistente `_fix-sistema.ps1` y no tenía una reparación automática segura. M-04 sigue parcial porque falta cobertura de todos los flujos y pruebas autenticadas; la suite actual es de 61 pruebas.
-- Verificado: `npm run verify` → sintaxis OK y **61/61** pruebas. Publicado en el commit de esta actualización.
+- Verificado: `npm run verify` → sintaxis OK y **61/61** pruebas. Publicado en `79f7463` (`main` y `origin/main`).
