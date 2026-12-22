@@ -24,7 +24,7 @@ La nueva función SQL `public.v_resumen_fondos()` calcula todo en un solo lugar.
 - Alta/edición con **Reinversión**: exige que el costo quepa en `gananciaDisponible` (dinero cobrado). Hoy hay Bs 24,836.20; el equipo de Bs 1,130 del intento del propietario se puede registrar.
 - La edición conserva la regla de exigir solo el aumento del costo cuando el origen no cambia, y el costo completo cuando cambia de origen. Una edición que no cambia datos financieros sigue permitida aunque exista el déficit histórico de aportes.
 - Retiros: el límite es el dinero disponible según caja; ya no la ganancia esperada.
-- Al crear con Reinversión, el costo aumenta `totalReinvertido` y baja el disponible en la misma cuantía. 
+- Al crear con Reinversión, el costo aumenta `totalReinvertido` y baja el disponible en la misma cuantía.
 
 ## Valores reales al 21-dic-2026 (solo lectura)
 
