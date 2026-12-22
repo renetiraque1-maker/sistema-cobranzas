@@ -1083,3 +1083,12 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `tests/deudores-vencidos.test.cjs` (nuevo, 2 pruebas): servidor con fecha fija al 21-dic-2026 (atrasado, al día, pagos adelantados, cuota futura, inactivo, fecha inválida) e interfaz que suma solo `deudaVencida`.
 - `tests/fechas-zona.test.cjs` conserva las pruebas de zona horaria/filtros; se retiraron las 2 pruebas del criterio anterior de saldo total. `npm run verify` → **67/67**.
 - Publicado en `ba85bbd` (`main` y `origin/main`). Por HTTP se confirmó que Render sirve el modal “Clientes con Cuotas Vencidas” con columnas de cuotas y deuda vencida; `/deudores` sin sesión sigue respondiendo 401.
+
+## Actualización 2026-12-21 — Deudores: detalle de meses adeudados
+
+- El propietario pidió ver **de qué mes debe cada cliente y cuánto falta de ese mes**. Se agregó en `lib/creditos.js`:
+  - `vencimientoCuota(fechaInicio, numeroCuota)`: fecha 10 del mes que corresponde a cada cuota, respetando la ventana 7-10 y el corrimiento al mes siguiente si el crédito inicia después del día 10.
+  - `mesesVencidosImpagos(...)`: recorre las cuotas ya exigibles y aplica los pagos disponibles en orden (primero cuota inicial, luego cuotas más antiguas). Devuelve cada mes pendiente con número de cuota, año, mes, fecha de vencimiento y `montoPendiente` (FIFO). Si no hay pagos o hay cuotas futuras, no inventa mora en meses no vencidos.
+- `GET /deudores` agrega `mesesAdeudados` a cada deudor. La interfaz reemplazó la columna “Cuotas vencidas” por **“Meses adeudados”** y muestra cada mes con su saldo pendiente, por ejemplo `Diciembre 2026: Bs. 341.00`. “Deuda vencida” sigue siendo el total por cobrar al día; el resumen suma lo mismo que los meses.
+- Resultado real al 21-dic-2026 (solo lectura): 5 deudores por **Bs 1,929.00**. Cuatro deben solo diciembre (Bs68, Bs350, Bs341 y Bs500) y uno debe noviembre y diciembre (Bs335 + Bs335). La suma de los meses coincide exactamente con la deuda vencida (Bs1,929.00). No se modificaron datos.
+- Pruebas: `tests/creditos-reglas.test.cjs` añade el desglose de vencimientos (mayo/diciembre, corrimiento al mes siguiente, cruce de año, FIFO con pagos parciales, pagos adelantados y futuro); `tests/deudores-vencidos.test.cjs` verifica `mesesAdeudados` en servidor y que la interfaz muestre los nombres de los meses. `npm run verify` → **68/68**.

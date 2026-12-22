@@ -12,7 +12,7 @@ const dbPath = require.resolve(path.join(root, 'db.js'));
 const serverPath = require.resolve(path.join(root, 'server.js'));
 const {
   calcularUltimaCuota, validarPlanCredito, capitalRequerido,
-  cuotasExigiblesAlDia, calcularDeudaVencida
+  cuotasExigiblesAlDia, calcularDeudaVencida, vencimientoCuota, mesesVencidosImpagos
 } = require(path.join(root, 'lib', 'creditos.js'));
 
 process.env.VERIFICACION_SECRET = 'secreto-solo-de-prueba-creditos';
@@ -388,6 +388,48 @@ test('Reglas deudores: la deuda vencida descuenta pagos y no incluye cuotas futu
     fechaInicio: '2026-12-15', totalCuotas: 10, cuotaMonto: 100,
     cuotaInicial: 100, totalPagado: 100, hoy: '2026-12-21'
   }), 0);
+});
+
+test('Reglas deudores: desglose de meses adeudados aplica pagos en orden y muestra el mes concreto', () => {
+  assert.deepEqual(vencimientoCuota('2026-05-05', 1), { anio: 2026, mes: 5, dia: 10, fechaVencimiento: '2026-05-10' });
+  assert.deepEqual(vencimientoCuota('2026-05-21', 1), { anio: 2026, mes: 6, dia: 10, fechaVencimiento: '2026-06-10' });
+  assert.deepEqual(vencimientoCuota('2026-06-14', 6), { anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10' });
+  assert.deepEqual(vencimientoCuota('2026-06-14', 7), { anio: 2027, mes: 1, dia: 10, fechaVencimiento: '2027-01-10' });
+  assert.equal(vencimientoCuota('fecha inválida', 1), null);
+
+  // Contrato de referencia: pagó todas las cuotas vencidas => no debe ningún mes.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 2900, hoy: '2026-12-21'
+  }), []);
+  // Le falta la última cuota vencida (la 8.ª, diciembre): no debe meses anteriores.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 2575, hoy: '2026-12-21'
+  }), [{ numero: 8, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 325 }]);
+  // Pagó 5 cuotas de 350 y 9 Bs de la sexta: diciembre debe 341.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-06-14', totalCuotas: 12, cuotaMonto: 350,
+    cuotaInicial: 350, totalPagado: 2109, hoy: '2026-12-21'
+  }), [{ numero: 6, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 341 }]);
+  // Debe las dos últimas cuotas: noviembre y diciembre.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-06-14', totalCuotas: 12, cuotaMonto: 335,
+    cuotaInicial: 350, totalPagado: 1690, hoy: '2026-12-21'
+  }), [
+    { numero: 5, anio: 2026, mes: 11, dia: 10, fechaVencimiento: '2026-11-10', montoPendiente: 335 },
+    { numero: 6, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 335 }
+  ]);
+  // Pagó por adelantado: ningún mes pendiente.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 4000, hoy: '2026-12-21'
+  }), []);
+  // Al día, pero con cuotas futuras: no hay meses adeudados.
+  assert.deepEqual(mesesVencidosImpagos({
+    fechaInicio: '2026-12-15', totalCuotas: 10, cuotaMonto: 100,
+    cuotaInicial: 100, totalPagado: 100, hoy: '2026-12-21'
+  }), []);
 });
 
 test('Alta: guarda la cuota inicial real y la devuelve mapeada', async () => {

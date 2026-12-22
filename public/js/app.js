@@ -1468,9 +1468,15 @@
             return;
         }
         let totalMonto = 0;
+        const nombresMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
         deudores.forEach((p, index) => {
             const monto = parseFloat(p.deudaVencida) || 0;
             totalMonto += monto;
+            const meses = Array.isArray(p.mesesAdeudados) ? p.mesesAdeudados : [];
+            const mesesHtml = meses.map(m => {
+                const nombre = nombresMes[Number(m.mes) - 1] || '';
+                return `<div style="white-space:nowrap;">${escapeHtml(nombre)} ${escapeHtml(m.anio)}: Bs. ${(parseFloat(m.montoPendiente) || 0).toFixed(2)}</div>`;
+            }).join('') || '—';
             tbody.innerHTML += `
                 <tr>
                     <td>${index + 1}</td>
@@ -1478,7 +1484,7 @@
                     <td>${escapeHtml(p.ci)}</td>
                     <td>${escapeHtml(p.equipo)}</td>
                     <td>${escapeHtml(p.marcaModelo)}</td>
-                    <td>${escapeHtml(p.cuotasVencidas ?? '')}</td>
+                    <td>${mesesHtml}</td>
                     <td>Bs. ${monto.toFixed(2)}</td>
                 </tr>
             `;

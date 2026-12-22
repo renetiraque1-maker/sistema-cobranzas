@@ -11,7 +11,7 @@ const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
 const {
-    validarPlanCredito, redondear2, calcularDeudaVencida
+    validarPlanCredito, redondear2, calcularDeudaVencida, mesesVencidosImpagos
 } = require('./lib/creditos');
 const {
     interpretarUTC, normalizarUTC, fechaLocalISO
@@ -397,6 +397,14 @@ app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async
             ...mapearProducto(p),
             cuotasVencidas: cuotaMonto > 0 ? Math.max(1, Math.ceil((deudaVencida - 0.009) / cuotaMonto)) : null,
             deudaVencida,
+            mesesAdeudados: mesesVencidosImpagos({
+                fechaInicio: p.fecha_inicio,
+                totalCuotas: p.total_cuotas,
+                cuotaMonto: p.cuota_monto,
+                cuotaInicial: p.cuota_inicial,
+                totalPagado,
+                hoy
+            }) || [],
             saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - totalPagado)
         });
     }

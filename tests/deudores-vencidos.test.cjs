@@ -146,10 +146,19 @@ test('Deudores vencidos: solo lista cuotas exigibles al 21-dic; excluye al día,
   const porCi = Object.fromEntries(r.datos.map(p => [String(p.ci), p]));
   assert.equal(porCi['301'].deudaVencida, 300);
   assert.equal(porCi['301'].cuotasVencidas, 1);
+  assert.deepEqual(porCi['301'].mesesAdeudados, [
+    { numero: 8, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 300 }
+  ]);
   assert.equal(porCi['303'].deudaVencida, 350);
   assert.equal(porCi['303'].cuotasVencidas, 1);
+  assert.deepEqual(porCi['303'].mesesAdeudados, [
+    { numero: 7, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 350 }
+  ]);
   assert.equal(porCi['306'].deudaVencida, 100);
   assert.equal(porCi['306'].cuotasVencidas, 1);
+  assert.deepEqual(porCi['306'].mesesAdeudados, [
+    { numero: 1, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 100 }
+  ]);
   assert.equal(r.datos.some(p => ['302', '304', '305', '307', '308', '309'].includes(String(p.ci))), false);
 
   const conMesViejo = await pedir('/deudores?anio=2020&mes=1');
@@ -164,17 +173,20 @@ test('Deudores vencidos UI: muestra cuotas y deuda vencida, no el saldo futuro',
     return {
       ok: true, status: 200,
       json: async () => [
-        { cliente: 'CLIENTE UNO', ci: '1', equipo: 'MOTO UNO', marcaModelo: 'MARCA UNO', cuotaMonto: '300', saldoPendiente: 1500, cuotasVencidas: 1, deudaVencida: 300 },
-        { cliente: 'CLIENTE DOS', ci: '2', equipo: 'MOTO DOS', marcaModelo: 'MARCA DOS', cuotaMonto: '350', saldoPendiente: 1750, cuotasVencidas: 1, deudaVencida: 350 }
+        { cliente: 'CLIENTE UNO', ci: '1', equipo: 'MOTO UNO', marcaModelo: 'MARCA UNO', cuotaMonto: '300', saldoPendiente: 1500, cuotasVencidas: 1, deudaVencida: 300, mesesAdeudados: [{ numero: 8, anio: 2026, mes: 12, montoPendiente: 300 }] },
+        { cliente: 'CLIENTE DOS', ci: '2', equipo: 'MOTO DOS', marcaModelo: 'MARCA DOS', cuotaMonto: '350', saldoPendiente: 1750, cuotasVencidas: 2, deudaVencida: 700, mesesAdeudados: [{ numero: 5, anio: 2026, mes: 11, montoPendiente: 350 }, { numero: 6, anio: 2026, mes: 12, montoPendiente: 350 }] }
       ]
     };
   });
   await ui.contexto.consultarDeudores();
   assert.equal(urlConsultada, '/deudores');
   assert.equal(String(ui.getElementById('deu_total').textContent), '2');
-  assert.equal(ui.getElementById('deu_monto_total').textContent, '650.00');
+  assert.equal(ui.getElementById('deu_monto_total').textContent, '1000.00');
   const html = ui.getElementById('deudoresTbody').innerHTML;
   assert.ok(html.includes('Bs. 300.00'));
   assert.ok(html.includes('Bs. 350.00'));
+  assert.ok(html.includes('Diciembre 2026: Bs. 300.00'));
+  assert.ok(html.includes('Noviembre 2026: Bs. 350.00'));
+  assert.ok(html.includes('Diciembre 2026: Bs. 350.00'));
   assert.equal(html.includes('1500.00'), false, 'No debe mostrar el saldo futuro como deuda');
 });
