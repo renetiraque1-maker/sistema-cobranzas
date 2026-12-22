@@ -1082,3 +1082,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `tests/creditos-reglas.test.cjs`: 2 pruebas nuevas para cuotas exigibles (días 5, 10, 21, cambio de mes, tope total) y deuda vencida con pagos parciales/adelantados.
 - `tests/deudores-vencidos.test.cjs` (nuevo, 2 pruebas): servidor con fecha fija al 21-dic-2026 (atrasado, al día, pagos adelantados, cuota futura, inactivo, fecha inválida) e interfaz que suma solo `deudaVencida`.
 - `tests/fechas-zona.test.cjs` conserva las pruebas de zona horaria/filtros; se retiraron las 2 pruebas del criterio anterior de saldo total. `npm run verify` → **67/67**.
+- Publicado en `ba85bbd` (`main` y `origin/main`). Por HTTP se confirmó que Render sirve el modal “Clientes con Cuotas Vencidas” con columnas de cuotas y deuda vencida; `/deudores` sin sesión sigue respondiendo 401.
