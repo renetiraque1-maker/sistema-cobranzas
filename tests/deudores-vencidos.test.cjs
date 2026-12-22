@@ -82,7 +82,7 @@ pagos(305, 372, ['Agosto'], 'CUOTA INICIAL'); pagos(305, 1000, ['Septiembre', 'O
 pagos(306, 100, ['Diciembre'], 'CUOTA INICIAL');
 pagos(307, 100, ['Diciembre'], 'CUOTA INICIAL');
 pagos(310, 400, ['Julio'], 'CUOTA INICIAL'); pagos(310, 500, ['Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
-pagos(311, 350, ['Mayo'], 'CUOTA INICIAL'); pagos(311, 350, ['Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
+pagos(311, 350, ['Junio'], 'CUOTA INICIAL'); pagos(311, 350, ['Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
 
 const db = {
   productos, cobranzas,
@@ -151,7 +151,7 @@ async function pedir(ruta) {
 test('Deudores vencidos: solo lista cuotas exigibles al 21-dic; excluye al día, adelantados, futuros e inactivos', async () => {
   const r = await pedir('/deudores');
   assert.equal(r.status, 200, JSON.stringify(r.datos));
-  assert.deepEqual(r.datos.map(p => String(p.ci)).sort(), ['301', '303', '306', '310', '311']);
+  assert.deepEqual(r.datos.map(p => String(p.ci)).sort(), ['301', '303']);
   const porCi = Object.fromEntries(r.datos.map(p => [String(p.ci), p]));
   assert.equal(porCi['301'].deudaVencida, 300);
   assert.equal(porCi['301'].cuotasVencidas, 1);
@@ -163,23 +163,12 @@ test('Deudores vencidos: solo lista cuotas exigibles al 21-dic; excluye al día,
   assert.deepEqual(porCi['303'].mesesAdeudados, [
     { numero: 7, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 350 }
   ]);
-  assert.equal(porCi['306'].deudaVencida, 100);
-  assert.equal(porCi['306'].cuotasVencidas, 1);
-  assert.deepEqual(porCi['306'].mesesAdeudados, [
-    { numero: 1, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 100 }
-  ]);
-  assert.equal(porCi['310'].deudaVencida, 500);
-  assert.deepEqual(porCi['310'].mesesAdeudados, [
-    { numero: 1, anio: 2026, mes: 7, dia: 10, fechaVencimiento: '2026-07-10', montoPendiente: 500 }
-  ]);
-  assert.equal(porCi['311'].deudaVencida, 350);
-  assert.deepEqual(porCi['311'].mesesAdeudados, [
-    { numero: 1, anio: 2026, mes: 6, dia: 10, fechaVencimiento: '2026-06-10', montoPendiente: 350 }
-  ]);
-  assert.equal(r.datos.some(p => ['302', '304', '305', '307', '308', '309'].includes(String(p.ci))), false);
+  // 306 solo pagó la inicial de diciembre y ese mes queda cubierto; 310 y 311
+  // son los casos Daniela/Norberto: su inicial cubre julio/junio. No son deudores.
+  assert.equal(r.datos.some(p => ['302', '304', '305', '306', '307', '308', '309', '310', '311'].includes(String(p.ci))), false);
 
   const conMesViejo = await pedir('/deudores?anio=2020&mes=1');
-  assert.deepEqual(conMesViejo.datos.map(p => String(p.ci)).sort(), ['301', '303', '306', '310', '311']);
+  assert.deepEqual(conMesViejo.datos.map(p => String(p.ci)).sort(), ['301', '303']);
 });
 
 test('Deudores vencidos UI: muestra cuotas y deuda vencida, no el saldo futuro', async () => {

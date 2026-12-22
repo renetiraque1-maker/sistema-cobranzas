@@ -1096,7 +1096,9 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Pruebas: `tests/creditos-reglas.test.cjs` añade el desglose de vencimientos (mayo/diciembre, corrimiento al mes siguiente, cruce de año, FIFO con pagos parciales, pagos adelantados y futuro); `tests/deudores-vencidos.test.cjs` verifica `mesesAdeudados` en servidor y que la interfaz muestre los nombres de los meses. `npm run verify` → **68/68**.
 - Publicado en `683daf8` (`main` y `origin/main`). Verificado por HTTP que Render sirve `/` con la columna “Meses adeudados” y `/js/app.js` con `mesesAdeudados` y `montoPendiente`; `/deudores` sin sesión responde 401.
 
-## Actualización 2026-12-21 — Mes adeudado según el campo “Mes Afectado” del recibo
+## Actualización 2026-12-21 — Mes adeudado según el campo “Mes Afectado” del recibo (ajustado luego para la cuota inicial)
+
+> **Nota:** la parte de esta sección que excluía la `CUOTA INICIAL` del calendario fue reemplazada por la sección siguiente, a pedido del propietario tras corregir internamente los recibos de Carmen Daniela y Norberto.
 
 ### Error detectado por el propietario
 - Daniela aparecía debiendo diciembre (Bs500) y Norberto diciembre (Bs350), aunque ambos tienen recibos con **Mes Afectado = diciembre**. El cálculo anterior asignaba los pagos en orden FIFO (a las cuotas más antiguas) y por eso desplazaba diciembre al mes no pagado.
@@ -1128,3 +1130,16 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `tests/deudores-vencidos.test.cjs`: fixtures con `mes` y dos créditos adicionales que reproducen a Daniela y Norberto; verifican `mesesAdeudados` reales.
 - `npm run verify` → **68/68**. No se modificaron datos en Supabase.
 - Publicado en `3111471` (`main` y `origin/main`). El backend corregido usa ahora `mes` y `estado_cuota` de cada recibo; el modal ya mostraba `mesesAdeudados`, así que el cambio se refleja al recargar una vez que Render aplique el commit.
+
+## Actualización 2026-12-21 — La cuota inicial cubre su Mes Afectado; Daniela y Norberto fuera de deudores
+
+- El propietario indicó que **Carmen Daniela y Norberto ya fueron arreglados internamente y no deben salir como deudores**.
+- Lectura de control en Supabase: el recibo `CUOTA INICIAL` de Norberto cambió su `mes` de “Mayo” a **“Junio”**; el de Daniela ya tenía **“Julio”**. Sus recibos regulares cubren julio-diciembre y agosto-diciembre respectivamente. Al excluir la inicial del calendario, el cálculo seguía marcando junio/julio como pendientes.
+- Corrección: `GET /deudores` ahora reúne por CI los `meses` de los recibos `CUOTA INICIAL` y los pasa a `mesesVencidosImpagos` como `mesesIniciales`. El helper descarta de los pendientes cualquier mes cubierto por esa inicial. La inicial **no** se usa como sobrante monetario para otros meses.
+- `deudaVencida` devuelta por la ruta ahora es la suma de los meses pendientes; si no hay meses pendientes el crédito no se lista. La interfaz no necesitó cambios.
+- Resultado real al 21-dic-2026 (solo lectura): **3 deudores, Bs1,079.00**:
+  - **0124 — Diciembre 2026: Bs68.00**
+  - **0131 — Diciembre 2026: Bs341.00**
+  - **0132 — Octubre 2026: Bs335.00 + Diciembre 2026: Bs335.00**
+- **Carmen Daniela y Norberto ya no aparecen.** Sus cuotas iniciales (julio y junio respectivamente, según el Mes Afectado corregido) cubren su primer mes y los recibos regulares cubren los meses siguientes. No se excluyó por nombre ni se modificó ningún dato de la base.
+- Pruebas: `tests/creditos-reglas.test.cjs` prueba que sin la inicial Daniela debería julio y Norberto junio, y que con la inicial desaparecen; también que Alejandra, con inicial en mayo, conserva diciembre por Bs68 y que otras iniciales no borran sus saldos. `tests/deudores-vencidos.test.cjs` actualiza los fixtures (inicial de Norberto en junio) y verifica que Daniela, Norberto y el crédito que solo pagó inicial no aparecen. `npm run verify` → **68/68**.

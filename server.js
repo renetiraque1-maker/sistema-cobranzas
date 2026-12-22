@@ -10,9 +10,7 @@ const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
-const {
-    validarPlanCredito, redondear2, calcularDeudaVencida, mesesVencidosImpagos
-} = require('./lib/creditos');
+const { validarPlanCredito, redondear2, mesesVencidosImpagos } = require('./lib/creditos');
 const {
     interpretarUTC, normalizarUTC, fechaLocalISO
 } = require('./lib/fechas');
@@ -378,40 +376,37 @@ app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async
     for (const c of cobs) {
         const ci = String(c.ci ?? '').trim();
         if (!ci) continue;
-        const registro = pagadoPorCi.get(ci) || { total: 0, regulares: [] };
+        const registro = pagadoPorCi.get(ci) || { total: 0, regulares: [], iniciales: [] };
         const monto = parseFloat(c.cuota) || 0;
         registro.total += monto;
         const estado = String(c.estado_cuota || '').trim().toUpperCase();
-        if (estado !== 'CUOTA INICIAL' && estado !== 'PAGO AL CONTADO') {
+        if (estado === 'CUOTA INICIAL') {
+            registro.iniciales.push(c.mes);
+        } else if (estado !== 'PAGO AL CONTADO') {
             registro.regulares.push({ mes: c.mes, monto });
         }
         pagadoPorCi.set(ci, registro);
     }
     const deudores = [];
     for (const p of prods) {
-        const info = pagadoPorCi.get(String(p.ci ?? '').trim()) || { total: 0, regulares: [] };
+        const info = pagadoPorCi.get(String(p.ci ?? '').trim()) || { total: 0, regulares: [], iniciales: [] };
         const totalPagado = info.total;
-        const deudaVencida = calcularDeudaVencida({
+        const mesesAdeudados = mesesVencidosImpagos({
             fechaInicio: p.fecha_inicio,
             totalCuotas: p.total_cuotas,
             cuotaMonto: p.cuota_monto,
-            cuotaInicial: p.cuota_inicial,
-            totalPagado,
+            pagosRegulares: info.regulares,
+            mesesIniciales: info.iniciales,
             hoy
-        });
-        if (deudaVencida === null || deudaVencida <= 0.009) continue;
+        }) || [];
+        if (mesesAdeudados.length === 0) continue;
+        const deudaVencida = redondear2(mesesAdeudados.reduce((s, m) => s + m.montoPendiente, 0));
         const cuotaMonto = Number(p.cuota_monto) || 0;
         deudores.push({
             ...mapearProducto(p),
             cuotasVencidas: cuotaMonto > 0 ? Math.max(1, Math.ceil((deudaVencida - 0.009) / cuotaMonto)) : null,
             deudaVencida,
-            mesesAdeudados: mesesVencidosImpagos({
-                fechaInicio: p.fecha_inicio,
-                totalCuotas: p.total_cuotas,
-                cuotaMonto: p.cuota_monto,
-                pagosRegulares: info.regulares,
-                hoy
-            }) || [],
+            mesesAdeudados,
             saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - totalPagado)
         });
     }
