@@ -1054,3 +1054,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Pruebas de servidor con un cliente que pagó en diciembre y aún debe, otro con pagos en meses anteriores, uno saldado y uno inactivo: aparecen todos los activos con saldo y se excluyen saldado/inactivo. Pasar el mes/año viejo ya no cambia el resultado.
 - Prueba de interfaz: consulta exactamente `/deudores` y suma `600 + 700 = 1300.00` como deuda, no las cuotas mensuales.
 - `npm run verify` → **65/65** (se agregó una prueba dentro de `tests/fechas-zona.test.cjs`). No se modificaron datos en Supabase.
+- Publicado en `a38fdec` (`main` y `origin/main`). Verificado por HTTP que Render sirve el modal “Clientes Deudores” con columna de saldo y sin selectores de mes; `/js/app.js` consulta `/deudores` sin parámetros. La ruta sigue protegida: sin sesión responde 401.
