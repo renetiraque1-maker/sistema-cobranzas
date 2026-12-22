@@ -1084,7 +1084,9 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `tests/fechas-zona.test.cjs` conserva las pruebas de zona horaria/filtros; se retiraron las 2 pruebas del criterio anterior de saldo total. `npm run verify` → **67/67**.
 - Publicado en `ba85bbd` (`main` y `origin/main`). Por HTTP se confirmó que Render sirve el modal “Clientes con Cuotas Vencidas” con columnas de cuotas y deuda vencida; `/deudores` sin sesión sigue respondiendo 401.
 
-## Actualización 2026-12-21 — Deudores: detalle de meses adeudados
+## Actualización 2026-12-21 — Deudores: detalle de meses adeudados (asignación FIFO reemplazada por Mes Afectado)
+
+> **Nota:** la asignación FIFO descrita aquí fue reemplazada el mismo día tras el reclamo del propietario: Daniela y Norberto figuraban debiendo diciembre pero sus recibos de diciembre estaban pagados. El criterio vigente está en la sección siguiente.
 
 - El propietario pidió ver **de qué mes debe cada cliente y cuánto falta de ese mes**. Se agregó en `lib/creditos.js`:
   - `vencimientoCuota(fechaInicio, numeroCuota)`: fecha 10 del mes que corresponde a cada cuota, respetando la ventana 7-10 y el corrimiento al mes siguiente si el crédito inicia después del día 10.
@@ -1093,3 +1095,35 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Resultado real al 21-dic-2026 (solo lectura): 5 deudores por **Bs 1,929.00**. Cuatro deben solo diciembre (Bs68, Bs350, Bs341 y Bs500) y uno debe noviembre y diciembre (Bs335 + Bs335). La suma de los meses coincide exactamente con la deuda vencida (Bs1,929.00). No se modificaron datos.
 - Pruebas: `tests/creditos-reglas.test.cjs` añade el desglose de vencimientos (mayo/diciembre, corrimiento al mes siguiente, cruce de año, FIFO con pagos parciales, pagos adelantados y futuro); `tests/deudores-vencidos.test.cjs` verifica `mesesAdeudados` en servidor y que la interfaz muestre los nombres de los meses. `npm run verify` → **68/68**.
 - Publicado en `683daf8` (`main` y `origin/main`). Verificado por HTTP que Render sirve `/` con la columna “Meses adeudados” y `/js/app.js` con `mesesAdeudados` y `montoPendiente`; `/deudores` sin sesión responde 401.
+
+## Actualización 2026-12-21 — Mes adeudado según el campo “Mes Afectado” del recibo
+
+### Error detectado por el propietario
+- Daniela aparecía debiendo diciembre (Bs500) y Norberto diciembre (Bs350), aunque ambos tienen recibos con **Mes Afectado = diciembre**. El cálculo anterior asignaba los pagos en orden FIFO (a las cuotas más antiguas) y por eso desplazaba diciembre al mes no pagado.
+- Se revisó el formulario: el campo se llama **“Mes Afectado”** y se precarga con el mes en curso, pero es editable. Los recibos guardan allí el mes que cubren. Se revisaron además los contratos disponibles en `D:\AÑO 26\TABLETS\BASE DE DATOS\CONTRATOS` (solo lectura; los PDF y su texto extraído no se versionan).
+
+### Regla corregida
+- `lib/creditos.js`: `numeroMesEspanol()` normaliza el nombre del mes; `mesesVencidosImpagos()` ahora recibe `pagosRegulares` (cada uno con `mes` y `monto`) y:
+  1. genera los meses vencidos del calendario del crédito;
+  2. asigna cada pago regular al mes indicado en su recibo (no infiere por fecha de pago);
+  3. si un mes tiene saldo a favor, lo usa para cubrir los meses descubiertos más antiguos;
+  4. devuelve cada mes pendiente con su monto.
+- Se excluyen del calendario los recibos `CUOTA INICIAL` y `PAGO AL CONTADO`. `GET /deudores` ahora consulta también `mes` y `estado_cuota` y envía `pagosRegulares` al helper.
+- La deuda vencida total no cambia; su desglose mensual ahora coincide con los meses realmente cubiertos. 
+
+### Resultado real al 21-dic-2026 (solo lectura, sin cambios de datos)
+- **0124 — Diciembre 2026: Bs68.00**
+- **0128 (Norberto) — Junio 2026: Bs350.00**
+- **0131 — Diciembre 2026: Bs341.00**
+- **0132 — Octubre 2026: Bs335.00 + Diciembre 2026: Bs335.00**
+- **0133 (Daniela) — Julio 2026: Bs500.00**
+- Total: 5 deudores, **Bs1,929.00**; cada desglose suma exactamente su deuda vencida.
+
+### Aclaraciones sobre Daniela y Norberto
+- **Norberto:** su contrato es del 21-mayo-2026, 11 cuotas de Bs350 y ventana de pago días7-10; la primera cuota vence el 10 de junio. Sus recibos regulares tienen Mes Afectado julio a diciembre; no hay recibo regular con Mes Afectado junio. Por eso ahora figura **junio**, no diciembre. Si el recibo que se pagó en julio en realidad corresponde a junio, hay que corregir su campo “Mes Afectado”, no el cálculo.
+- **Daniela:** no se encontró su contrato en la carpeta; se usó su ficha (inicio 14-jun y primera cuota 10-jul). Solo hay un recibo inicial con Mes Afectado julio; los recibos regulares van de agosto a diciembre. Por eso ahora figura **julio**, no diciembre. Si su contrato realmente inicia en julio o la inicial cubre ese mes, hay que corregir la fecha o el mes afectado de la ficha/recibo.
+
+### Pruebas
+- `tests/creditos-reglas.test.cjs`: desglose por Mes Afectado con casos de referencia, Daniela (julio), Norberto (junio), Candela (diciembre Bs341), Javier (octubre+diciembre), doble pago de diciembre que cubre noviembre, pago parcial y pago por adelantado.
+- `tests/deudores-vencidos.test.cjs`: fixtures con `mes` y dos créditos adicionales que reproducen a Daniela y Norberto; verifican `mesesAdeudados` reales.
+- `npm run verify` → **68/68**. No se modificaron datos en Supabase.

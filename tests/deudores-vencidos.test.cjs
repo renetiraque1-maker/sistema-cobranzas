@@ -54,26 +54,35 @@ const productos = [
   // 308: inactivo; no se lista como deudor.
   producto(308, { activo: false }),
   // 309: fecha inválida; no se inventa deuda, se excluye.
-  producto(309, { fecha_inicio: '' })
+  producto(309, { fecha_inicio: '' }),
+  // 310: como Daniela: inicio 14-jun, inicial julio y cuotas de agosto a diciembre.
+  // Al 21-dic falta julio, no diciembre.
+  producto(310, { monto_total: 4750.11, cuota_inicial: 400, cuota_monto: 500, total_cuotas: 9, fecha_inicio: '2026-06-14', fecha_fin: '2027-03-14' }),
+  // 311: como Norberto: contrato 21-may; pagó julio a diciembre, falta junio.
+  producto(311, { monto_total: 4147.2, cuota_inicial: 350, cuota_monto: 350, total_cuotas: 11, fecha_inicio: '2026-05-21', fecha_fin: '2027-04-21' })
 ];
 
 const cobranzas = [];
 let reciboId = 1;
-function pagos(ci, monto, veces, estadoBase = 'CUOTA') {
-  for (let i = 1; i <= veces; i++) {
+function pagos(ci, monto, meses, estadoBase = 'CUOTA') {
+  for (let i = 0; i < meses.length; i++) {
     cobranzas.push({
       id: reciboId++, num_recibo: String(reciboId).padStart(6, '0'), ci: String(ci),
-      cuota: String(monto), estado_cuota: `${estadoBase} N° ${i}`, fecha: '2026-12-09T12:00:00.000'
+      cuota: String(monto),
+      estado_cuota: estadoBase === 'CUOTA INICIAL' ? 'CUOTA INICIAL' : `${estadoBase} N° ${i + 1}`,
+      mes: meses[i], fecha: '2026-12-09T12:00:00.000'
     });
   }
 }
-pagos(301, 300, 1, 'CUOTA INICIAL'); pagos(301, 300, 7);
-pagos(302, 300, 1, 'CUOTA INICIAL'); pagos(302, 325, 8);
-pagos(303, 350, 1, 'CUOTA INICIAL'); pagos(303, 350, 6);
-pagos(304, 1000, 1, 'CUOTA INICIAL'); pagos(304, 346, 4);
-pagos(305, 372, 1, 'CUOTA INICIAL'); pagos(305, 1000, 2);
-pagos(306, 100, 1, 'CUOTA INICIAL');
-pagos(307, 100, 1, 'CUOTA INICIAL');
+pagos(301, 300, ['Mayo'], 'CUOTA INICIAL'); pagos(301, 300, ['Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre']);
+pagos(302, 300, ['Mayo'], 'CUOTA INICIAL'); pagos(302, 325, ['Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
+pagos(303, 350, ['Mayo'], 'CUOTA INICIAL'); pagos(303, 350, ['Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre']);
+pagos(304, 1000, ['Agosto'], 'CUOTA INICIAL'); pagos(304, 346, ['Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
+pagos(305, 372, ['Agosto'], 'CUOTA INICIAL'); pagos(305, 1000, ['Septiembre', 'Octubre']);
+pagos(306, 100, ['Diciembre'], 'CUOTA INICIAL');
+pagos(307, 100, ['Diciembre'], 'CUOTA INICIAL');
+pagos(310, 400, ['Julio'], 'CUOTA INICIAL'); pagos(310, 500, ['Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
+pagos(311, 350, ['Mayo'], 'CUOTA INICIAL'); pagos(311, 350, ['Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']);
 
 const db = {
   productos, cobranzas,
@@ -142,7 +151,7 @@ async function pedir(ruta) {
 test('Deudores vencidos: solo lista cuotas exigibles al 21-dic; excluye al día, adelantados, futuros e inactivos', async () => {
   const r = await pedir('/deudores');
   assert.equal(r.status, 200, JSON.stringify(r.datos));
-  assert.deepEqual(r.datos.map(p => String(p.ci)).sort(), ['301', '303', '306']);
+  assert.deepEqual(r.datos.map(p => String(p.ci)).sort(), ['301', '303', '306', '310', '311']);
   const porCi = Object.fromEntries(r.datos.map(p => [String(p.ci), p]));
   assert.equal(porCi['301'].deudaVencida, 300);
   assert.equal(porCi['301'].cuotasVencidas, 1);
@@ -159,10 +168,18 @@ test('Deudores vencidos: solo lista cuotas exigibles al 21-dic; excluye al día,
   assert.deepEqual(porCi['306'].mesesAdeudados, [
     { numero: 1, anio: 2026, mes: 12, dia: 10, fechaVencimiento: '2026-12-10', montoPendiente: 100 }
   ]);
+  assert.equal(porCi['310'].deudaVencida, 500);
+  assert.deepEqual(porCi['310'].mesesAdeudados, [
+    { numero: 1, anio: 2026, mes: 7, dia: 10, fechaVencimiento: '2026-07-10', montoPendiente: 500 }
+  ]);
+  assert.equal(porCi['311'].deudaVencida, 350);
+  assert.deepEqual(porCi['311'].mesesAdeudados, [
+    { numero: 1, anio: 2026, mes: 6, dia: 10, fechaVencimiento: '2026-06-10', montoPendiente: 350 }
+  ]);
   assert.equal(r.datos.some(p => ['302', '304', '305', '307', '308', '309'].includes(String(p.ci))), false);
 
   const conMesViejo = await pedir('/deudores?anio=2020&mes=1');
-  assert.deepEqual(conMesViejo.datos.map(p => String(p.ci)).sort(), ['301', '303', '306']);
+  assert.deepEqual(conMesViejo.datos.map(p => String(p.ci)).sort(), ['301', '303', '306', '310', '311']);
 });
 
 test('Deudores vencidos UI: muestra cuotas y deuda vencida, no el saldo futuro', async () => {

@@ -372,17 +372,25 @@ app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async
     const hoy = fechaLocalISO(new Date());
     const { data: prods, error: e1 } = await supabase.from('productos').select('*').eq('activo', true);
     if (e1) return res.status(500).json({ error: e1.message });
-    const { data: cobs, error: e2 } = await supabase.from('cobranzas').select('ci, cuota');
+    const { data: cobs, error: e2 } = await supabase.from('cobranzas').select('ci, cuota, mes, estado_cuota');
     if (e2) return res.status(500).json({ error: e2.message });
     const pagadoPorCi = new Map();
     for (const c of cobs) {
         const ci = String(c.ci ?? '').trim();
         if (!ci) continue;
-        pagadoPorCi.set(ci, (pagadoPorCi.get(ci) || 0) + (parseFloat(c.cuota) || 0));
+        const registro = pagadoPorCi.get(ci) || { total: 0, regulares: [] };
+        const monto = parseFloat(c.cuota) || 0;
+        registro.total += monto;
+        const estado = String(c.estado_cuota || '').trim().toUpperCase();
+        if (estado !== 'CUOTA INICIAL' && estado !== 'PAGO AL CONTADO') {
+            registro.regulares.push({ mes: c.mes, monto });
+        }
+        pagadoPorCi.set(ci, registro);
     }
     const deudores = [];
     for (const p of prods) {
-        const totalPagado = pagadoPorCi.get(String(p.ci ?? '').trim()) || 0;
+        const info = pagadoPorCi.get(String(p.ci ?? '').trim()) || { total: 0, regulares: [] };
+        const totalPagado = info.total;
         const deudaVencida = calcularDeudaVencida({
             fechaInicio: p.fecha_inicio,
             totalCuotas: p.total_cuotas,
@@ -401,8 +409,7 @@ app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async
                 fechaInicio: p.fecha_inicio,
                 totalCuotas: p.total_cuotas,
                 cuotaMonto: p.cuota_monto,
-                cuotaInicial: p.cuota_inicial,
-                totalPagado,
+                pagosRegulares: info.regulares,
                 hoy
             }) || [],
             saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - totalPagado)
