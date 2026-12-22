@@ -1144,3 +1144,45 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - **Carmen Daniela y Norberto ya no aparecen.** Sus cuotas iniciales (julio y junio respectivamente, según el Mes Afectado corregido) cubren su primer mes y los recibos regulares cubren los meses siguientes. No se excluyó por nombre ni se modificó ningún dato de la base.
 - Pruebas: `tests/creditos-reglas.test.cjs` prueba que sin la inicial Daniela debería julio y Norberto junio, y que con la inicial desaparecen; también que Alejandra, con inicial en mayo, conserva diciembre por Bs68 y que otras iniciales no borran sus saldos. `tests/deudores-vencidos.test.cjs` actualiza los fixtures (inicial de Norberto en junio) y verifica que Daniela, Norberto y el crédito que solo pagó inicial no aparecen. `npm run verify` → **68/68**.
 - Publicado en `3382802` (`main` y `origin/main`). Solo cambió el backend; la interfaz ya mostraba los meses. No se hizo una llamada autenticada a producción; el resultado real se verificó con la misma lógica contra Supabase en solo lectura.
+
+## Actualización 2026-12-22 — Capital de caja: retiros y reinversión con dinero realmente cobrado
+
+### Problema
+- El propietario reportó `Capital Disponible = −2,868.80` en Reporte General y que no podía crear un cliente con costo **Bs1,130** y origen **Reinversión** porque el sistema respondía “Ganancia insuficiente (disponible: 766.14, requerido: 1130.00)”, aunque había dinero en efectivo.
+- Causa: `gananciaDisponible` se calculaba con la ganancia **esperada** de todos los créditos (suma de `productos.ganancia` − reinversiones − retiros), no con los pagos cobrados. `capitalDisponible` restaba los aportes sin considerar que compras de Capital Abonado superaban a los aportes, por lo que quedaba negativo.
+
+### Regla implementada
+- Nueva función `public.v_resumen_fondos()` (solo `service_role`):
+  - `usadoAbonado`: suma de `capital_utilizado` con origen Capital Abonado.
+  - `usadoReinversion`: suma de `capital_utilizado` con origen Reinversion.
+  - `deficitAbonado = max(0, usadoAbonado − aportes)`.
+  - `capitalDisponible = max(0, aportes − usadoAbonado)`; nunca negativo.
+  - `totalReinvertido = usadoReinversion + deficitAbonado`.
+  - `cobradoTotal = suma de cobranzas.cuota`; `totalRetirado = suma de retiros_ganancias.monto`.
+  - `gananciaDisponible = max(0, cobradoTotal − totalReinvertido − totalRetirado)`, el dinero realmente disponible para volver a prestar o retirar.
+  - `gananciaTotal` sigue siendo la suma de ganancias esperadas y se muestra como **Ganancia Total Esperada**.
+- Las RPC `v_crear_cliente_con_capital`, `v_actualizar_cliente` y `v_retirar_ganancia` fueron reemplazadas para usar estos fondos manteniendo el mismo bloqueo `837462915`. Capital Abonado usa `capitalDisponible`; Reinversión y retiros usan `gananciaDisponible`.
+- `GET /resumen-financiero` ahora lee directamente `v_resumen_fondos()`. En la interfaz se cambió “Ganancia Total Generada” por “Ganancia Total Esperada” y “Ganancia Disponible para Reinversión” por “Dinero Disponible para Reinversión”; la opción de Reinversión dice “Dinero cobrado disponible”.
+- Migración y rollback: `correcciones/capital-caja/migracion.sql` y `reversion.sql`; explicación en `LEEME.md`.
+
+### Valores reales (solo lectura; migración aplicada UTC 2026-12-22T07:55:07Z)
+
+| Concepto | Valor |
+|---|---:|
+| Capital total aportado | 30,477.00 |
+| Usado de Capital Abonado | 33,345.80 |
+| Déficit de aportes cubierto con cobros | 2,868.80 |
+| Capital Disponible | **0.00** |
+| Usado de Reinversión | 13,800.00 |
+| Total Reinvertido | **16,668.80** |
+| Total cobrado en recibos | 41,555.00 |
+| Total retirado | 50.00 |
+| Dinero disponible para Reinversión | **24,836.20** |
+| Ganancia total esperada (informativa) | 14,616.14 |
+
+### Verificación
+- Ensayo en `BEGIN ... ROLLBACK`: resumen real, ACL, Capital Abonado rechazado con disponible 0, alta de prueba con costo **1,130** y origen Reinversión **permitida**, disponible rebajado a **23,706.20**, Total Reinvertido a **17,798.80**, retiro excedido rechazado con el disponible nuevo y edición no financiera permitida. El rollback dejó 15 productos, 94 cobranzas, 4 aportes, 5 retiros y las funciones anteriores.
+- Migración aplicada; productos, cobranzas, aportes y retiros comparados contra `pre-caja.json`: idénticos. No se creó ningún cliente real.
+- PostgREST: `v_resumen_fondos()` devuelve los valores nuevos; retiro de Bs999,999 → `P0001` “Ganancia insuficiente (disponible: 24836.20, requerido: 999999.00)”; alta con Capital Abonado → `P0001` “Capital insuficiente (disponible: 0.00, requerido: 100.00)”. No insertó datos.
+- Pruebas: se actualizaron las simulaciones de las tres RPC a la regla de caja; `tests/creditos-reglas.test.cjs` tiene 3 pruebas nuevas (resumen no negativo, Alta con Reinversión usando cobros, Capital Abonado sigue bloqueado). `npm run verify` → **71/71**.
+- Los retiros de prueba registrados (5 × Bs10) siguen restando Bs50 del disponible; no se eliminaron ni reclasificaron.

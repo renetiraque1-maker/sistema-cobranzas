@@ -51,13 +51,13 @@ function crearProducto(overrides = {}) {
   }, overrides);
 }
 
-function resetDb({ productos = [], aportes = [], retiros = [] } = {}) {
+function resetDb({ productos = [], aportes = [], retiros = [], cobranzas = [] } = {}) {
   db = {
     productos: productos.map(p => ({ ...p })),
     capital_aportes: aportes.map(a => ({ ...a })),
     retiros_ganancias: retiros.map(r => ({ ...r })),
     profiles: [{ id: SUPER_ID, role: 'SUPER_USUARIO', email: 'super@example.invalid' }],
-    cobranzas: []
+    cobranzas: cobranzas.map(c => ({ ...c }))
   };
   updates = [];
   rpcCalls = [];
@@ -107,20 +107,23 @@ function simularRpcActualizarCliente(p) {
     return { data: null, error: { message: 'Monto debe ser mayor a costo', code: 'P0001' } };
   }
 
-  const suma = (filas, campo) => filas.reduce((s, f) => s + Number(f[campo] || 0), 0);
+  const f = resumenFondosSimulado();
   let pool;
   if (p.p_origen_capital === 'Capital Abonado') {
-    pool = suma(db.capital_aportes, 'monto');
+    pool = f.capitalTotal;
   } else {
-    pool = suma(db.productos, 'ganancia') - suma(db.retiros_ganancias, 'monto');
+    pool = f.cobradoTotal - f.totalRetirado - f.deficitAbonado;
   }
-  const usado = suma(db.productos.filter(x => x.origen_capital === p.p_origen_capital), 'capital_utilizado');
-  const disponible = pool - usado;
+  const suma = (filas, campo) => filas.reduce((s, f) => s + Number(f[campo] || 0), 0);
+  const otros = suma(db.productos.filter(x => String(x.id) !== String(actual.id) && x.origen_capital === p.p_origen_capital), 'capital_utilizado');
   const requerido = capitalRequerido(
     actual.capital_utilizado, p.p_precio_costo_bruto, actual.origen_capital, p.p_origen_capital
   );
+  let disponible = Math.max(0, p.p_origen_capital === actual.origen_capital
+    ? pool - otros - Number(actual.capital_utilizado || 0)
+    : pool - otros);
   if (requerido > 0 && disponible + 0.000001 < requerido) {
-    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Ganancia';
+    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Reinversión';
     return {
       data: null,
       error: {
@@ -151,10 +154,27 @@ function sumaCampo(filas, campo) {
   return filas.reduce((s, f) => s + Number(f[campo] || 0), 0);
 }
 
-function disponibleDeGanancia() {
-  return sumaCampo(db.productos, 'ganancia')
-    - sumaCampo(db.productos.filter(p => p.origen_capital === 'Reinversion'), 'capital_utilizado')
-    - sumaCampo(db.retiros_ganancias, 'monto');
+function resumenFondosSimulado() {
+  const f = (tabla, campo) => sumaCampo(db[tabla] || [], campo);
+  const capitalTotal = f('capital_aportes', 'monto');
+  const usadoAbonado = sumaCampo(db.productos.filter(p => p.origen_capital === 'Capital Abonado'), 'capital_utilizado');
+  const usadoReinversion = sumaCampo(db.productos.filter(p => p.origen_capital === 'Reinversion'), 'capital_utilizado');
+  const cobradoTotal = f('cobranzas', 'cuota');
+  const totalRetirado = f('retiros_ganancias', 'monto');
+  const deficitAbonado = Math.max(0, usadoAbonado - capitalTotal);
+  const totalReinvertido = usadoReinversion + deficitAbonado;
+  return {
+    capitalTotal,
+    usadoAbonado,
+    usadoReinversion,
+    deficitAbonado,
+    capitalDisponible: Math.max(0, capitalTotal - usadoAbonado),
+    totalReinvertido,
+    cobradoTotal,
+    totalRetirado,
+    gananciaDisponible: Math.max(0, cobradoTotal - totalReinvertido - totalRetirado),
+    gananciaTotal: f('productos', 'ganancia')
+  };
 }
 
 function simularRpcCrearCliente(p) {
@@ -168,12 +188,12 @@ function simularRpcCrearCliente(p) {
   if (Number(p.p_monto_total) <= Number(p.p_precio_costo_bruto)) {
     return { data: null, error: { message: 'Monto total debe ser mayor que costo', code: 'P0001' } };
   }
+  const fondos = resumenFondosSimulado();
   const disponible = p.p_origen_capital === 'Capital Abonado'
-    ? sumaCampo(db.capital_aportes, 'monto')
-      - sumaCampo(db.productos.filter(x => x.origen_capital === 'Capital Abonado'), 'capital_utilizado')
-    : disponibleDeGanancia();
+    ? fondos.capitalDisponible
+    : fondos.gananciaDisponible;
   if (disponible + 0.000001 < Number(p.p_precio_costo_bruto)) {
-    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Ganancia';
+    const etiqueta = p.p_origen_capital === 'Capital Abonado' ? 'Capital' : 'Reinversión';
     return {
       data: null,
       error: {
@@ -210,7 +230,7 @@ function simularRpcCrearCliente(p) {
 }
 
 function simularRpcRetirarGanancia(p) {
-  const disponible = disponibleDeGanancia();
+  const disponible = resumenFondosSimulado().gananciaDisponible;
   const monto = Number(p.p_monto);
   if (disponible + 0.000001 < monto) {
     return {
@@ -255,6 +275,7 @@ const fakeSupabase = {
     if (nombre === 'v_actualizar_cliente') return simularRpcActualizarCliente(args);
     if (nombre === 'v_crear_cliente_con_capital') return simularRpcCrearCliente(args);
     if (nombre === 'v_retirar_ganancia') return simularRpcRetirarGanancia(args);
+    if (nombre === 'v_resumen_fondos') return { data: resumenFondosSimulado(), error: null };
     return { data: null, error: { message: 'RPC simulada desconocida: ' + nombre, code: 'P0001' } };
   },
   auth: {
@@ -555,7 +576,7 @@ test('A-02: Capital Abonado a Reinversion también exige el costo completo', asy
     precioCostoBruto: 900, montoTotal: 1500, origenCapital: 'Reinversion'
   });
   assert.equal(r.status, 400, JSON.stringify(r.datos));
-  assert.match(r.datos.error, /Ganancia insuficiente.*900\.00/i);
+  assert.match(r.datos.error, /Reinversión insuficiente.*900\.00/i);
   assert.equal(db.productos[0].origen_capital, 'Capital Abonado');
   assert.equal(updates.length, 0);
 });
@@ -641,8 +662,9 @@ test('Edición: un plan inválido se rechaza aunque el costo y el origen no camb
   assert.equal(db.productos[0].total_cuotas, 10);
 });
 
-test('Retiros: registra por RPC, descuenta ganancia disponible y devuelve saldos antes/después', async () => {
-  resetDb({ productos: [crearProducto({ id: 7201 })] }); // ganancia 1000, sin retiros
+test('Retiros: registra por RPC, descuenta el efectivo disponible y devuelve saldos antes/después', async () => {
+  // Costo 2500 cubierto por cobros (sin aportes): quedan 1000 de efectivo disponible.
+  resetDb({ productos: [crearProducto({ id: 7201 })], cobranzas: [{ id: 1, cuota: '3500' }] });
   const r = await api('POST', '/retirar-ganancia', {
     persona_recibe: 'PERSONA DE PRUEBA', monto: '100', fecha: '2026-12-19', hora: '10:30', observacion: 'Prueba'
   });
@@ -658,7 +680,7 @@ test('Retiros: registra por RPC, descuenta ganancia disponible y devuelve saldos
 });
 
 test('Retiros: sin ganancia suficiente la RPC rechaza y no inserta nada', async () => {
-  resetDb({ productos: [crearProducto({ id: 7202 })] }); // disponible 1000
+  resetDb({ productos: [crearProducto({ id: 7202 })], cobranzas: [{ id: 1, cuota: '3500' }] }); // disponible 1000
   const r = await api('POST', '/retirar-ganancia', {
     persona_recibe: 'PERSONA DE PRUEBA', monto: '1001', fecha: '2026-12-19', hora: '10:30', observacion: ''
   });
@@ -666,4 +688,71 @@ test('Retiros: sin ganancia suficiente la RPC rechaza y no inserta nada', async 
   assert.match(r.datos.error, /Ganancia insuficiente.*requerido: 1001\.00/i);
   assert.equal(db.retiros_ganancias.length, 0);
   assert.equal(rpcCalls[0].nombre, 'v_retirar_ganancia');
+});
+
+test('Resumen financiero: capital nunca negativo, reinvertido cubre faltante y disponible usa cobros reales', async () => {
+  resetDb({
+    productos: [
+      crearProducto({ id: 7301, origen_capital: 'Capital Abonado', precio_costo_bruto: 3000, capital_utilizado: 3000, ganancia: 800 }),
+      crearProducto({ id: 7302, origen_capital: 'Reinversion', precio_costo_bruto: 1000, capital_utilizado: 1000, ganancia: 800, monto_total: 1800 })
+    ],
+    aportes: [{ id: 1, monto: 1000 }],
+    cobranzas: [{ id: 1, cuota: '5000' }],
+    retiros: [{ id: 1, monto: 20 }]
+  });
+  const r = await api('GET', '/resumen-financiero');
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  assert.equal(r.datos.capitalTotal, 1000);
+  assert.equal(r.datos.usadoAbonado, 3000);
+  assert.equal(r.datos.deficitAbonado, 2000);
+  assert.equal(r.datos.capitalDisponible, 0, 'El capital disponible no puede ser negativo');
+  assert.equal(r.datos.usadoReinversion, 1000);
+  assert.equal(r.datos.totalReinvertido, 3000, 'Incluye los 2000 de aportes cubiertos con cobros');
+  assert.equal(r.datos.cobradoTotal, 5000);
+  assert.equal(r.datos.totalRetirado, 20);
+  assert.equal(r.datos.gananciaDisponible, 1980, '5000 cobrado - 3000 reinvertido - 20 retirado');
+  assert.equal(r.datos.gananciaTotal, 1600, 'La ganancia esperada se informa aparte');
+});
+
+test('Reinversión: permite crear con dinero cobrado aunque la ganancia esperada sea menor al costo', async () => {
+  resetDb({
+    productos: [
+      crearProducto({ id: 7311, origen_capital: 'Capital Abonado', precio_costo_bruto: 3000, capital_utilizado: 3000, ganancia: 800 }),
+      crearProducto({ id: 7312, origen_capital: 'Reinversion', precio_costo_bruto: 1000, capital_utilizado: 1000, ganancia: 800, monto_total: 1800 })
+    ],
+    aportes: [{ id: 1, monto: 1000 }],
+    cobranzas: [{ id: 1, cuota: '5000' }]
+  });
+  // Antes: usado R=1000, déficit Abonado=2000, total reinvertido=3000, cobrado=5000 => 2000 disponible.
+  // La ganancia esperada era solo 1600; con la regla anterior este costo de 1500 se rechazaba.
+  const r = await api('POST', '/agregar-cliente', alta({
+    precioCostoBruto: 1500, montoTotal: 2500, cuotaInicial: 500, cuotaMonto: 200, totalCuotas: 10,
+    origenCapital: 'Reinversion'
+  }));
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  assert.equal(db.productos.length, 3);
+  assert.equal(rpcCalls[0].nombre, 'v_crear_cliente_con_capital');
+  assert.equal(rpcCalls[0].args.p_origen_capital, 'Reinversion');
+  const despues = await api('GET', '/resumen-financiero');
+  assert.equal(despues.datos.capitalDisponible, 0);
+  assert.equal(despues.datos.totalReinvertido, 4500);
+  assert.equal(despues.datos.gananciaDisponible, 500);
+});
+
+test('Reinversión: con dinero cobrado disponible no permite usar Capital Abonado si sus aportes están agotados', async () => {
+  resetDb({
+    productos: [
+      crearProducto({ id: 7321, origen_capital: 'Capital Abonado', precio_costo_bruto: 3000, capital_utilizado: 3000 }),
+      crearProducto({ id: 7322, origen_capital: 'Reinversion', precio_costo_bruto: 1000, capital_utilizado: 1000 })
+    ],
+    aportes: [{ id: 1, monto: 1000 }],
+    cobranzas: [{ id: 1, cuota: '5000' }]
+  });
+  const r = await api('POST', '/agregar-cliente', alta({
+    precioCostoBruto: 1000, montoTotal: 2000, cuotaInicial: 500, cuotaMonto: 150, totalCuotas: 10,
+    origenCapital: 'Capital Abonado'
+  }));
+  assert.equal(r.status, 400, JSON.stringify(r.datos));
+  assert.match(r.datos.error, /Capital insuficiente.*disponible: 0\.00/i);
+  assert.equal(db.productos.length, 2);
 });

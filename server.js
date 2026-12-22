@@ -137,31 +137,12 @@ function authorize(roles = []) {
     };
 }
 
-// ---------- HELPERS DE SALDOS ----------
-async function getCapitalDisponible() {
-    const { data: aportes, error: e1 } = await supabase.from('capital_aportes').select('monto');
-    if (e1) throw e1;
-    const totalAportes = aportes.reduce((s, r) => s + parseFloat(r.monto), 0);
-    const { data: prods, error: e2 } = await supabase
-        .from('productos').select('capital_utilizado').eq('origen_capital', 'Capital Abonado');
-    if (e2) throw e2;
-    const totalUsado = prods.reduce((s, r) => s + parseFloat(r.capital_utilizado || 0), 0);
-    return totalAportes - totalUsado;
-}
-
-async function getGananciaDisponible() {
-    const { data: prods, error: e1 } = await supabase
-        .from('productos').select('ganancia, capital_utilizado, origen_capital');
-    if (e1) throw e1;
-    let gt = 0, ur = 0;
-    prods.forEach(p => {
-        gt += parseFloat(p.ganancia || 0);
-        if (p.origen_capital === 'Reinversion') ur += parseFloat(p.capital_utilizado || 0);
-    });
-    const { data: ret, error: e2 } = await supabase.from('retiros_ganancias').select('monto');
-    if (e2) throw e2;
-    const tr = ret.reduce((s, r) => s + parseFloat(r.monto), 0);
-    return gt - ur - tr;
+// ---------- FONDOS (fuente única: public.v_resumen_fondos) ----------
+async function getResumenFondos() {
+    const { data, error } = await supabase.rpc('v_resumen_fondos');
+    if (error) throw error;
+    if (!data) throw new Error('No se pudo calcular el resumen de fondos');
+    return data;
 }
 
 // ---------- HELPERS DE MAPEO ----------
@@ -419,18 +400,19 @@ app.get('/perfil', authenticate, async (req, res) => {
 
 app.get('/resumen-financiero', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {
     try {
-        const { data: ap } = await supabase.from('capital_aportes').select('monto');
-        const capitalTotal = ap.reduce((s, r) => s + parseFloat(r.monto), 0);
-        const capitalDisponible = await getCapitalDisponible();
-        const { data: pr } = await supabase.from('productos').select('ganancia');
-        const gananciaTotal = pr.reduce((s, r) => s + parseFloat(r.ganancia || 0), 0);
-        const { data: pri } = await supabase.from('productos')
-            .select('capital_utilizado').eq('origen_capital', 'Reinversion');
-        const totalReinvertido = pri.reduce((s, r) => s + parseFloat(r.capital_utilizado || 0), 0);
-        const gananciaDisponible = await getGananciaDisponible();
-        const { data: ret } = await supabase.from('retiros_ganancias').select('monto');
-        const totalRetirado = ret.reduce((s, r) => s + parseFloat(r.monto), 0);
-        res.json({ capitalTotal, capitalDisponible, gananciaTotal, totalReinvertido, gananciaDisponible, totalRetirado });
+        const f = await getResumenFondos();
+        res.json({
+            capitalTotal: Number(f.capitalTotal) || 0,
+            capitalDisponible: Number(f.capitalDisponible) || 0,
+            gananciaTotal: Number(f.gananciaTotal) || 0,
+            totalReinvertido: Number(f.totalReinvertido) || 0,
+            gananciaDisponible: Number(f.gananciaDisponible) || 0,
+            totalRetirado: Number(f.totalRetirado) || 0,
+            cobradoTotal: Number(f.cobradoTotal) || 0,
+            usadoAbonado: Number(f.usadoAbonado) || 0,
+            usadoReinversion: Number(f.usadoReinversion) || 0,
+            deficitAbonado: Number(f.deficitAbonado) || 0
+        });
     } catch (e) { res.status(500).json({ error: 'Error resumen' }); }
 });
 

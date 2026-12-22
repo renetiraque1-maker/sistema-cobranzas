@@ -297,7 +297,7 @@
                 <select id="nc_origen" required>
                     <option value="">-- Seleccionar --</option>
                     <option value="Capital Abonado">Capital Abonado (Aportes de inversionistas)</option>
-                    <option value="Reinversion">Reinversión (Ganancias disponibles)</option>
+                    <option value="Reinversion">Reinversión (Dinero cobrado disponible)</option>
                 </select>
                 <small style="color:#888;">El dinero para financiar esta operación proviene de...</small>
             </div>
@@ -353,11 +353,12 @@
         <div class="resumen-financiero">
             <div class="item"><div class="label">Capital Total Aportado</div><div class="valor" id="rf_capital_total">0.00</div></div>
             <div class="item"><div class="label">Capital Disponible</div><div class="valor" id="rf_capital_disponible">0.00</div></div>
-            <div class="item"><div class="label">Ganancia Total Generada</div><div class="valor positivo" id="rf_ganancia_total">0.00</div></div>
+            <div class="item"><div class="label">Ganancia Total Esperada</div><div class="valor positivo" id="rf_ganancia_total">0.00</div></div>
             <div class="item"><div class="label">Total Reinvertido</div><div class="valor" id="rf_total_reinvertido">0.00</div></div>
-            <div class="item"><div class="label">Ganancia Disponible para Reinversión</div><div class="valor positivo" id="rf_ganancia_disponible">0.00</div></div>
+            <div class="item"><div class="label">Dinero Disponible para Reinversión</div><div class="valor positivo" id="rf_ganancia_disponible">0.00</div></div>
             <div class="item"><div class="label">Total Ganancias Retiradas</div><div class="valor negativo" id="rf_total_retirado">0.00</div></div>
         </div>
+        <p style="margin:-4px 0 14px; color:#64748b; font-size:12px;">Fondos calculados con el dinero realmente cobrado: aportes + cobros − costo de equipos − retiros.</p>
         <!-- Botón Retirar Ganancias -->
         <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
             <button id="btnRetirarGanancia" class="btn btn-warning" data-control="abrirModalRetiro" style="display:none;"><i class="fas fa-hand-holding-usd"></i> Retirar Ganancias</button>
