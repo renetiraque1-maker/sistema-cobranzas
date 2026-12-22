@@ -221,9 +221,6 @@
         const hoy = new Date();
         document.getElementById('reporte_fecha_desde').value = fechaLocalISO(new Date(hoy.getTime() - 30 * 86400000));
         document.getElementById('reporte_fecha_hasta').value = fechaLocalISO(hoy);
-        const [anioLocal, mesLocal] = fechaLocalISO(hoy).split('-').map(Number);
-        document.getElementById('deudores_mes').value = mesLocal;
-        document.getElementById('deudores_anio').value = anioLocal;
         document.getElementById('ret_fecha').value = fechaLocalISO(hoy);
         document.getElementById('ret_hora').value = horaLocalHHMM(hoy);
     };
@@ -1444,15 +1441,9 @@
     }
 
     async function consultarDeudores() {
-        const mes = document.getElementById('deudores_mes').value;
-        const anio = document.getElementById('deudores_anio').value;
-        if (!mes || !anio) {
-            alert('Selecciona un mes y año válidos.');
-            return;
-        }
         document.getElementById('loadingOverlay').classList.add('show');
         try {
-            const res = await fetchWithAuth(`/deudores?mes=${mes}&anio=${anio}`);
+            const res = await fetchWithAuth('/deudores');
             if (!res.ok) {
                 const error = await res.json();
                 alert(error.error || 'Error al obtener deudores');
@@ -1472,13 +1463,13 @@
         const tbody = document.getElementById('deudoresTbody');
         tbody.innerHTML = '';
         if (deudores.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding: 30px;">No hay clientes deudores en este mes.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">No hay clientes con saldo pendiente.</td></tr>';
             document.getElementById('deudoresResumen').style.display = 'none';
             return;
         }
         let totalMonto = 0;
         deudores.forEach((p, index) => {
-            const monto = parseFloat(p.cuotaMonto) || 0;
+            const monto = parseFloat(p.saldoPendiente) || 0;
             totalMonto += monto;
             tbody.innerHTML += `
                 <tr>
@@ -1487,6 +1478,7 @@
                     <td>${escapeHtml(p.ci)}</td>
                     <td>${escapeHtml(p.equipo)}</td>
                     <td>${escapeHtml(p.marcaModelo)}</td>
+                    <td>Bs. ${monto.toFixed(2)}</td>
                     <td><span class="badge badge-danger">Deudor</span></td>
                 </tr>
             `;

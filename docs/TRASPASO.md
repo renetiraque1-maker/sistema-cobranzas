@@ -1038,3 +1038,19 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Capturas locales ignoradas por Git: `_backup_auditoria-20261219-152013/ventas-mobile-{360,390}-{antes,despues,final}.png`. La prueba es con Chromium móvil emulado y HTML de muestra; falta confirmación en un iPhone/Android real.
 - Nueva prueba de regresión: `tests/ventas-movil.test.cjs` (3 pruebas: viewport, 16 px y encabezado/pestañas). `npm run verify` → **64/64**.
 - Publicado en `80236b9` (`main` y `origin/main`). Verificado por HTTP que Render ya sirve `/ventas.html` sin `maximum-scale` y `/css/ventas.css` con las reglas móviles nuevas.
+
+## Actualización 2026-12-21 — Cobranzas: deudores de todos los meses
+
+### Problema
+- `GET /deudores` no calculaba la deuda: tomaba los productos activos y excluía a quien tuviera **algún pago dentro del mes consultado** (por defecto, el mes actual). Un cliente que pagó una cuota de diciembre pero seguía debiendo no aparecía; uno que no pagó en diciembre aparecía aunque hubiera quedado al día. La interfaz también sumaba `cuotaMonto` como “Monto Adeudado”, es decir, la cuota mensual y no el saldo real.
+- Lectura real de control (solo lectura): 15 productos, 13 activos y todos con saldo pendiente por **Bs 20,206.94**; 11 de esos 13 hicieron algún pago en diciembre. El criterio anterior habría mostrado solo 2 de los 13 deudores reales.
+
+### Corrección
+- `server.js` `/deudores`: ignora mes/año; lee todos los productos activos y **todas** las cobranzas históricas, agrupa los pagos por CI y calcula `saldoPendiente = redondear2(monto_total − suma de cuotas pagadas)`. Devuelve solo saldos mayores a Bs 0.009 y agrega `saldoPendiente` a cada producto mapeado. Los créditos inactivos no se listan. Se quitaron las importaciones de fechas que quedaron sin uso.
+- `public/js/app.js`: `consultarDeudores` llama a `/deudores` sin parámetros; ya no exige mes/año. `mostrarDeudores` suma `saldoPendiente` (no `cuotaMonto`), agrega una columna de saldo por cliente y cambia los mensajes. `window.onload` ya no busca `deudores_mes`/`deudores_anio`.
+- `public/index.html`: el modal pasa a “Clientes Deudores”, explica que incluye saldo acumulado de todos los meses, muestra saldo por fila y botón “Actualizar”.
+
+### Verificación
+- Pruebas de servidor con un cliente que pagó en diciembre y aún debe, otro con pagos en meses anteriores, uno saldado y uno inactivo: aparecen todos los activos con saldo y se excluyen saldado/inactivo. Pasar el mes/año viejo ya no cambia el resultado.
+- Prueba de interfaz: consulta exactamente `/deudores` y suma `600 + 700 = 1300.00` como deuda, no las cuotas mensuales.
+- `npm run verify` → **65/65** (se agregó una prueba dentro de `tests/fechas-zona.test.cjs`). No se modificaron datos en Supabase.

@@ -428,34 +428,10 @@
 <!-- ====== MODAL DEUDORES ====== -->
 <div id="modalDeudores" class="modal">
     <div class="modal-content">
-        <h3><i class="fas fa-users"></i> Clientes Deudores del Mes</h3>
-        <div class="deudores-filtros">
-            <div class="filtros-fecha">
-                <div class="form-group">
-                    <label>Mes</label>
-                    <select id="deudores_mes" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; width:100%;">
-                        <option value="1">Enero</option>
-                        <option value="2">Febrero</option>
-                        <option value="3">Marzo</option>
-                        <option value="4">Abril</option>
-                        <option value="5">Mayo</option>
-                        <option value="6">Junio</option>
-                        <option value="7">Julio</option>
-                        <option value="8">Agosto</option>
-                        <option value="9">Septiembre</option>
-                        <option value="10">Octubre</option>
-                        <option value="11">Noviembre</option>
-                        <option value="12">Diciembre</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Año</label>
-                    <input type="number" id="deudores_anio" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; width:100%;">
-                </div>
-                <div style="display: flex; gap: 8px; align-items: flex-end; padding-bottom: 2px;">
-                    <button class="btn btn-info btn-sm" data-control="consultarDeudores"><i class="fas fa-search"></i> Consultar</button>
-                </div>
-            </div>
+        <h3><i class="fas fa-users"></i> Clientes Deudores</h3>
+        <p style="margin:0 0 12px; color:#475569; font-size:13px;">Créditos activos con saldo pendiente acumulado de todos los meses.</p>
+        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+            <button class="btn btn-info btn-sm" data-control="consultarDeudores"><i class="fas fa-sync-alt"></i> Actualizar</button>
         </div>
         <div class="deudores-resumen" id="deudoresResumen" style="display:none;">
             <div class="deudores-resumen-item">
@@ -476,11 +452,12 @@
                         <th>CI</th>
                         <th>Equipo</th>
                         <th>Marca/Modelo</th>
+                        <th>Saldo pendiente</th>
                         <th>Estado</th>
                     </tr>
                 </thead>
                 <tbody id="deudoresTbody">
-                    <tr><td colspan="6" style="text-align:center; color:#888; padding: 30px;">Selecciona un mes y haz clic en Consultar.</td></tr>
+                    <tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">Cargando saldos pendientes...</td></tr>
                 </tbody>
             </table>
         </div>

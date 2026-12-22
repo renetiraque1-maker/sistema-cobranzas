@@ -10,9 +10,9 @@ const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
-const { validarPlanCredito } = require('./lib/creditos');
+const { validarPlanCredito, redondear2 } = require('./lib/creditos');
 const {
-    interpretarUTC, normalizarUTC, fechaLocalISO, partesFechaLocal, rangoMesLocal
+    interpretarUTC, normalizarUTC, fechaLocalISO
 } = require('./lib/fechas');
 
 // Alias para compatibilidad con rutas existentes
@@ -365,18 +365,23 @@ app.delete('/cobranza/:id', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
 });
 
 app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {
-    const hoy = partesFechaLocal(new Date());
-    const y = Number.isInteger(Number(req.query.anio)) && req.query.anio ? Number(req.query.anio) : hoy.anio;
-    const m = Number.isInteger(Number(req.query.mes)) && req.query.mes ? Number(req.query.mes) : hoy.mes;
-    const rango = rangoMesLocal(y, m);
-    if (!rango) return res.status(400).json({ error: 'Mes o año inválidos' });
+    // Deudores: todos los créditos activos con saldo pendiente, sin limitar por
+    // mes. El saldo es el monto total del crédito menos todos sus pagos.
     const { data: prods, error: e1 } = await supabase.from('productos').select('*').eq('activo', true);
     if (e1) return res.status(500).json({ error: e1.message });
-    const { data: cobs, error: e2 } = await supabase.from('cobranzas')
-        .select('ci, fecha').gte('fecha', rango.inicio).lt('fecha', rango.finExclusivo);
+    const { data: cobs, error: e2 } = await supabase.from('cobranzas').select('ci, cuota');
     if (e2) return res.status(500).json({ error: e2.message });
-    const pagaron = new Set(cobs.map(c => c.ci));
-    res.json(prods.filter(p => !pagaron.has(p.ci)).map(mapearProducto));
+    const pagadoPorCi = new Map();
+    for (const c of cobs) {
+        const ci = String(c.ci ?? '').trim();
+        if (!ci) continue;
+        pagadoPorCi.set(ci, (pagadoPorCi.get(ci) || 0) + (parseFloat(c.cuota) || 0));
+    }
+    const deudores = prods.map(p => ({
+        ...mapearProducto(p),
+        saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - (pagadoPorCi.get(String(p.ci ?? '').trim()) || 0))
+    })).filter(p => p.saldoPendiente > 0.009);
+    res.json(deudores);
 });
 
 app.get('/perfil', authenticate, async (req, res) => {

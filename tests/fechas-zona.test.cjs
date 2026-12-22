@@ -35,13 +35,21 @@ function productoParaDeudor(ci) {
   };
 }
 
-const productos = ['111', '201', '202', '203', '204', '205'].map(productoParaDeudor);
+const productos = ['111', '201', '202', '203', '204', '205'].map(productoParaDeudor).concat([
+  // 206 ya pagó todo su crédito en meses anteriores: no debe ser deudor.
+  { ...productoParaDeudor('206'), monto_total: 300 },
+  // 207 está inactivo: no se lista como crédito activo.
+  { ...productoParaDeudor('207'), activo: false }
+]);
 const cobranzas = [
   { id: 9901, num_recibo: '009901', cliente: 'CLIENTE DE PRUEBA', ci: '111', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2026-12-16T02:00:19.292' },
   { id: 9902, num_recibo: '009902', ci: '201', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2026-12-01T03:59:59.000' },
   { id: 9903, num_recibo: '009903', ci: '202', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2026-12-01T04:00:00.000' },
   { id: 9904, num_recibo: '009904', ci: '203', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2027-01-01T03:59:59.000' },
-  { id: 9905, num_recibo: '009905', ci: '204', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2027-01-01T04:00:00.000' }
+  { id: 9905, num_recibo: '009905', ci: '204', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2027-01-01T04:00:00.000' },
+  { id: 9906, num_recibo: '009906', ci: '206', cuota: '100', estado_cuota: 'CUOTA N° 1', fecha: '2026-09-10T15:00:00.000' },
+  { id: 9907, num_recibo: '009907', ci: '206', cuota: '100', estado_cuota: 'CUOTA N° 2', fecha: '2026-10-10T15:00:00.000' },
+  { id: 9908, num_recibo: '009908', ci: '206', cuota: '100', estado_cuota: 'CUOTA N° 3', fecha: '2026-11-10T15:00:00.000' }
 ];
 
 const db = {
@@ -163,14 +171,23 @@ test('A-03 servidor: /historial devuelve una fecha ISO UTC con sufijo Z', async 
   assert.equal(r.datos[0].fecha, '2026-12-16T02:00:19.292Z');
 });
 
-test('A-03 servidor: /deudores usa los bordes del mes local y no pierde pagos de la noche del último día', async () => {
+test('Deudores servidor: lista créditos activos con saldo de todos los meses; excluye saldados e inactivos', async () => {
   filtrosVentas = [];
-  const r = await pedir('/deudores?anio=2026&mes=12');
+  const r = await pedir('/deudores');
   assert.equal(r.status, 200);
   const deudores = r.datos.map(p => String(p.ci)).sort();
-  // 201 pagó el 30-nov local; 204 pagó el 1-ene local; 205 no pagó.
-  // 111 pagó el 15-dic local; 202 el 1-dic local; 203 el 31-dic a las 19:59.
-  assert.deepEqual(deudores, ['201', '204', '205']);
+  // 111 y 202 pagaron en diciembre y aun así deben 900: no se excluyen por mes.
+  // 201 pagó en noviembre, 203 en enero y 204 tiene un pago; todos deben saldo.
+  // 205 no pagó nada; 206 pagó 300 de 300 y queda saldado; 207 está inactivo.
+  assert.deepEqual(deudores, ['111', '201', '202', '203', '204', '205']);
+  assert.equal(r.datos.find(p => p.ci === '111').saldoPendiente, 900);
+  assert.equal(r.datos.find(p => p.ci === '205').saldoPendiente, 1000);
+  assert.equal(r.datos.some(p => p.ci === '206'), false, 'El crédito saldado no debe aparecer');
+  assert.equal(r.datos.some(p => p.ci === '207'), false, 'El crédito inactivo no debe aparecer');
+
+  const conMesViejo = await pedir('/deudores?anio=2026&mes=12');
+  assert.deepEqual(conMesViejo.datos.map(p => String(p.ci)).sort(), deudores,
+    'El resultado no debe depender del mes consultado');
 });
 
 test('A-03 servidor: la constancia firmada muestra el día y hora de Bolivia para una fecha UTC sin sufijo', async () => {
@@ -215,4 +232,26 @@ test('A-03 interfaz: helper local y filtro de reporte no usan el día UTC', () =
   ui.getElementById('reporte_fecha_hasta').value = '2026-12-01';
   ui.contexto.filtrarReporte();
   assert.deepEqual(JSON.parse(JSON.stringify(ui.ejecutar('reporteFiltrados.map(item => item.id)'))), [2]);
+});
+
+test('Deudores interfaz: consulta sin filtro de mes y suma saldos pendientes reales', async () => {
+  const ui = cargarAppUi();
+  let urlConsultada = null;
+  ui.setFetchHandler(async (url) => {
+    urlConsultada = url;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => [
+        { cliente: 'CLIENTE UNO', ci: '1', equipo: 'MOTO UNO', marcaModelo: 'MARCA UNO', cuotaMonto: '100', saldoPendiente: 600 },
+        { cliente: 'CLIENTE DOS', ci: '2', equipo: 'MOTO DOS', marcaModelo: 'MARCA DOS', cuotaMonto: '100', saldoPendiente: 700 }
+      ]
+    };
+  });
+  await ui.contexto.consultarDeudores();
+  assert.equal(urlConsultada, '/deudores');
+  assert.equal(String(ui.getElementById('deu_total').textContent), '2');
+  assert.equal(ui.getElementById('deu_monto_total').textContent, '1300.00');
+  assert.ok(ui.getElementById('deudoresTbody').innerHTML.includes('Bs. 600.00'));
+  assert.ok(ui.getElementById('deudoresTbody').innerHTML.includes('Bs. 700.00'));
 });
