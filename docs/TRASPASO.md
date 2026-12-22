@@ -1037,3 +1037,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Los 14 controles medidos (búsqueda, cliente, CI, teléfono, notas, filtros, fechas, categoría y cantidad) quedaron en **16 px**. El viewport ya no tiene límites de escala.
 - Capturas locales ignoradas por Git: `_backup_auditoria-20261219-152013/ventas-mobile-{360,390}-{antes,despues,final}.png`. La prueba es con Chromium móvil emulado y HTML de muestra; falta confirmación en un iPhone/Android real.
 - Nueva prueba de regresión: `tests/ventas-movil.test.cjs` (3 pruebas: viewport, 16 px y encabezado/pestañas). `npm run verify` → **64/64**.
+- Publicado en `80236b9` (`main` y `origin/main`). Verificado por HTTP que Render ya sirve `/ventas.html` sin `maximum-scale` y `/css/ventas.css` con las reglas móviles nuevas.
