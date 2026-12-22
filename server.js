@@ -10,7 +10,9 @@ const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
 const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
-const { validarPlanCredito, redondear2 } = require('./lib/creditos');
+const {
+    validarPlanCredito, redondear2, calcularDeudaVencida
+} = require('./lib/creditos');
 const {
     interpretarUTC, normalizarUTC, fechaLocalISO
 } = require('./lib/fechas');
@@ -365,8 +367,9 @@ app.delete('/cobranza/:id', authenticate, authorize(['SUPER_USUARIO','USUARIO'])
 });
 
 app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async (req, res) => {
-    // Deudores: todos los créditos activos con saldo pendiente, sin limitar por
-    // mes. El saldo es el monto total del crédito menos todos sus pagos.
+    // Deudores: solo créditos activos con cuotas vencidas al día de hoy (ventana
+    // de pago 7-10 del contrato). No se lista el saldo de cuotas futuras.
+    const hoy = fechaLocalISO(new Date());
     const { data: prods, error: e1 } = await supabase.from('productos').select('*').eq('activo', true);
     if (e1) return res.status(500).json({ error: e1.message });
     const { data: cobs, error: e2 } = await supabase.from('cobranzas').select('ci, cuota');
@@ -377,10 +380,26 @@ app.get('/deudores', authenticate, authorize(['SUPER_USUARIO','USUARIO']), async
         if (!ci) continue;
         pagadoPorCi.set(ci, (pagadoPorCi.get(ci) || 0) + (parseFloat(c.cuota) || 0));
     }
-    const deudores = prods.map(p => ({
-        ...mapearProducto(p),
-        saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - (pagadoPorCi.get(String(p.ci ?? '').trim()) || 0))
-    })).filter(p => p.saldoPendiente > 0.009);
+    const deudores = [];
+    for (const p of prods) {
+        const totalPagado = pagadoPorCi.get(String(p.ci ?? '').trim()) || 0;
+        const deudaVencida = calcularDeudaVencida({
+            fechaInicio: p.fecha_inicio,
+            totalCuotas: p.total_cuotas,
+            cuotaMonto: p.cuota_monto,
+            cuotaInicial: p.cuota_inicial,
+            totalPagado,
+            hoy
+        });
+        if (deudaVencida === null || deudaVencida <= 0.009) continue;
+        const cuotaMonto = Number(p.cuota_monto) || 0;
+        deudores.push({
+            ...mapearProducto(p),
+            cuotasVencidas: cuotaMonto > 0 ? Math.max(1, Math.ceil((deudaVencida - 0.009) / cuotaMonto)) : null,
+            deudaVencida,
+            saldoPendiente: redondear2((parseFloat(p.monto_total) || 0) - totalPagado)
+        });
+    }
     res.json(deudores);
 });
 

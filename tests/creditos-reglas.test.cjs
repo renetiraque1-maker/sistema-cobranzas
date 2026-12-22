@@ -10,7 +10,10 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const dbPath = require.resolve(path.join(root, 'db.js'));
 const serverPath = require.resolve(path.join(root, 'server.js'));
-const { calcularUltimaCuota, validarPlanCredito, capitalRequerido } = require(path.join(root, 'lib', 'creditos.js'));
+const {
+  calcularUltimaCuota, validarPlanCredito, capitalRequerido,
+  cuotasExigiblesAlDia, calcularDeudaVencida
+} = require(path.join(root, 'lib', 'creditos.js'));
 
 process.env.VERIFICACION_SECRET = 'secreto-solo-de-prueba-creditos';
 process.env.VERIFICACION_MAX_INTENTOS = '100';
@@ -343,6 +346,48 @@ test('Reglas A-02: cambio de origen exige el costo completo; mismo origen solo e
   assert.equal(capitalRequerido(900, 500, 'Capital Abonado', 'Reinversion'), 500);
   assert.equal(capitalRequerido(800, 1100, 'Capital Abonado', 'Capital Abonado'), 300);
   assert.equal(capitalRequerido(1100, 800, 'Capital Abonado', 'Capital Abonado'), 0);
+});
+
+test('Reglas deudores: cuotas exigibles según contrato del día 7 al 10 y fecha local', () => {
+  // Contrato de referencia firmado el 5-may: primera cuota el 10-may.
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-05', totalCuotas: 10, hoy: '2026-12-21' }), 8);
+  // Firmado después del día 10: la primera cuota recién vence el mes siguiente.
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-21', totalCuotas: 11, hoy: '2026-12-21' }), 7);
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-06-02', totalCuotas: 12, hoy: '2026-12-21' }), 7);
+  // Antes del día 10 todavía no se cuenta la cuota de ese mes; el día 10 sí.
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-05', totalCuotas: 10, hoy: '2026-12-09' }), 7);
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-05', totalCuotas: 10, hoy: '2026-12-10' }), 8);
+  // No se exigen más cuotas que las pactadas y un inicio futuro da cero.
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-05', totalCuotas: 10, hoy: '2027-12-31' }), 10);
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-12-15', totalCuotas: 10, hoy: '2026-12-21' }), 0);
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: 'fecha inválida', totalCuotas: 10, hoy: '2026-12-21' }), null);
+  assert.equal(cuotasExigiblesAlDia({ fechaInicio: '2026-05-05', totalCuotas: 0, hoy: '2026-12-21' }), null);
+});
+
+test('Reglas deudores: la deuda vencida descuenta pagos y no incluye cuotas futuras', () => {
+  // Contrato de referencia: inicial 300, 10 cuotas de 325; 8 cuotas ya pagadas al 21-dic.
+  assert.equal(calcularDeudaVencida({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 2900, hoy: '2026-12-21'
+  }), 0);
+  assert.equal(calcularDeudaVencida({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 2575, hoy: '2026-12-21'
+  }), 325);
+  assert.equal(calcularDeudaVencida({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 2899.50, hoy: '2026-12-21'
+  }), 0.50);
+  // Pagó por adelantado: no queda deuda vencida negativa.
+  assert.equal(calcularDeudaVencida({
+    fechaInicio: '2026-05-05', totalCuotas: 10, cuotaMonto: 325,
+    cuotaInicial: 300, totalPagado: 4000, hoy: '2026-12-21'
+  }), 0);
+  // Inicio después del día 10 de diciembre: todavía no venció ninguna cuota.
+  assert.equal(calcularDeudaVencida({
+    fechaInicio: '2026-12-15', totalCuotas: 10, cuotaMonto: 100,
+    cuotaInicial: 100, totalPagado: 100, hoy: '2026-12-21'
+  }), 0);
 });
 
 test('Alta: guarda la cuota inicial real y la devuelve mapeada', async () => {

@@ -1463,13 +1463,13 @@
         const tbody = document.getElementById('deudoresTbody');
         tbody.innerHTML = '';
         if (deudores.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">No hay clientes con saldo pendiente.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">No hay clientes con cuotas vencidas al día de hoy.</td></tr>';
             document.getElementById('deudoresResumen').style.display = 'none';
             return;
         }
         let totalMonto = 0;
         deudores.forEach((p, index) => {
-            const monto = parseFloat(p.saldoPendiente) || 0;
+            const monto = parseFloat(p.deudaVencida) || 0;
             totalMonto += monto;
             tbody.innerHTML += `
                 <tr>
@@ -1478,8 +1478,8 @@
                     <td>${escapeHtml(p.ci)}</td>
                     <td>${escapeHtml(p.equipo)}</td>
                     <td>${escapeHtml(p.marcaModelo)}</td>
+                    <td>${escapeHtml(p.cuotasVencidas ?? '')}</td>
                     <td>Bs. ${monto.toFixed(2)}</td>
-                    <td><span class="badge badge-danger">Deudor</span></td>
                 </tr>
             `;
         });

@@ -1039,7 +1039,9 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Nueva prueba de regresión: `tests/ventas-movil.test.cjs` (3 pruebas: viewport, 16 px y encabezado/pestañas). `npm run verify` → **64/64**.
 - Publicado en `80236b9` (`main` y `origin/main`). Verificado por HTTP que Render ya sirve `/ventas.html` sin `maximum-scale` y `/css/ventas.css` con las reglas móviles nuevas.
 
-## Actualización 2026-12-21 — Cobranzas: deudores de todos los meses
+## Actualización 2026-12-21 — Cobranzas: deudores de todos los meses (criterio reemplazado por vencimientos)
+
+> **Nota:** este criterio de saldo total fue corregido el mismo día. El propietario aclaró que solo son deudores quienes tienen **cuotas vencidas hasta hoy**; no se debe listar el saldo de cuotas futuras. Ver la sección siguiente, que prevalece.
 
 ### Problema
 - `GET /deudores` no calculaba la deuda: tomaba los productos activos y excluía a quien tuviera **algún pago dentro del mes consultado** (por defecto, el mes actual). Un cliente que pagó una cuota de diciembre pero seguía debiendo no aparecía; uno que no pagó en diciembre aparecía aunque hubiera quedado al día. La interfaz también sumaba `cuotaMonto` como “Monto Adeudado”, es decir, la cuota mensual y no el saldo real.
@@ -1055,3 +1057,28 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Prueba de interfaz: consulta exactamente `/deudores` y suma `600 + 700 = 1300.00` como deuda, no las cuotas mensuales.
 - `npm run verify` → **65/65** (se agregó una prueba dentro de `tests/fechas-zona.test.cjs`). No se modificaron datos en Supabase.
 - Publicado en `a38fdec` (`main` y `origin/main`). Verificado por HTTP que Render sirve el modal “Clientes Deudores” con columna de saldo y sin selectores de mes; `/js/app.js` consulta `/deudores` sin parámetros. La ruta sigue protegida: sin sesión responde 401.
+
+## Actualización 2026-12-21 — Cobranzas: deudores solo con cuotas vencidas al día de hoy
+
+### Regla corregida
+- El propietario envió un contrato de referencia (PDF local, fuera del repositorio): préstamo con cuota inicial, **cuotas mensuales pagaderas entre los días 7 y 10 de cada mes**. Solo se debe considerar deudor a quien tiene cuotas vencidas a la fecha actual; el saldo de cuotas futuras no es deuda exigible.
+- Se tomó como día de vencimiento el **10 de cada mes**. La primera cuota vence el día 10 del mes de `fecha_inicio` si el crédito empezó antes o el día 10; si `fecha_inicio` es posterior al día 10, vence el día 10 del mes siguiente. Las cuotas se limitan a `total_cuotas`. No se usa `fecha_fin` porque los datos históricos no coinciden con el calendario de pagos.
+- Fórmula: `deudaVencida = cuota_inicial + cuotasExigiblesAlDia × cuota_monto − totalPagado`; si es negativa queda en cero. Se listan solo créditos activos con `deudaVencida > 0.009`. `cuotasVencidas` es la cantidad estimada de cuotas atrasadas (`ceil` de la deuda vencida sobre la cuota).
+- Implementado en `lib/creditos.js` (`DIA_VENCIMIENTO_CUOTA`, `cuotasExigiblesAlDia`, `calcularDeudaVencida`) y usado por `GET /deudores` con la fecha local de La Paz (`fechaLocalISO(new Date())`).
+- `public/index.html` y `public/js/app.js`: el modal pasa a “Clientes con Cuotas Vencidas”; muestra columnas **Cuotas vencidas** y **Deuda vencida** y suma `deudaVencida`, no el saldo total del crédito.
+
+### Resultado real al 2026-12-21 (solo lectura, fecha de La Paz)
+- De los 13 créditos activos, **5 tienen cuotas vencidas** por un total de **Bs 1,929.00**: 1 cuota de Bs68, 1 de Bs350, 1 de Bs341, 2 de Bs670 y 1 de Bs500 (cuatro clientes con una cuota vencida cada uno y uno con dos).
+- Los otros 8 créditos activos no tienen cuotas vencidas aunque conserven saldo futuro. La clienta del contrato de referencia ya pagó las 8 cuotas exigibles al 21-dic y no aparece.
+- No se modificaron datos de la base. El texto extraído del PDF de referencia quedó solo en el directorio local ignorado `_backup_auditoria-20261219-152013/`; no se versionó el contrato ni datos personales.
+
+### Excepciones de datos que hay que revisar con contratos
+- Un crédito tiene registrada una cuota de **Bs271**, pero sus 7 recibos regulares son de Bs300; el sistema calcula Bs68 vencidos con la cuota guardada. El monto real puede variar al corregir el plan.
+- Un crédito tiene cuota registrada de Bs350 y un recibo de Bs359; el cálculo de vencido da Bs341 usando el total pagado real.
+- Un crédito tiene cuota registrada de Bs372, pero dos recibos de Bs1,000; por lo pagado, no tiene deuda vencida. Su plan también había sido señalado como inconsistente en la auditoría.
+- Sin los contratos de esos casos no se deben inventar ni cambiar cuotas, fechas o importes.
+
+### Pruebas
+- `tests/creditos-reglas.test.cjs`: 2 pruebas nuevas para cuotas exigibles (días 5, 10, 21, cambio de mes, tope total) y deuda vencida con pagos parciales/adelantados.
+- `tests/deudores-vencidos.test.cjs` (nuevo, 2 pruebas): servidor con fecha fija al 21-dic-2026 (atrasado, al día, pagos adelantados, cuota futura, inactivo, fecha inválida) e interfaz que suma solo `deudaVencida`.
+- `tests/fechas-zona.test.cjs` conserva las pruebas de zona horaria/filtros; se retiraron las 2 pruebas del criterio anterior de saldo total. `npm run verify` → **67/67**.

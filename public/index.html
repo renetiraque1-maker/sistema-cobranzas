@@ -428,8 +428,8 @@
 <!-- ====== MODAL DEUDORES ====== -->
 <div id="modalDeudores" class="modal">
     <div class="modal-content">
-        <h3><i class="fas fa-users"></i> Clientes Deudores</h3>
-        <p style="margin:0 0 12px; color:#475569; font-size:13px;">Créditos activos con saldo pendiente acumulado de todos los meses.</p>
+        <h3><i class="fas fa-users"></i> Clientes con Cuotas Vencidas</h3>
+        <p style="margin:0 0 12px; color:#475569; font-size:13px;">Solo créditos activos que deben cuotas vencidas hasta hoy. Ventana de pago: días 7 al 10 de cada mes; no se cuenta el saldo de cuotas futuras.</p>
         <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
             <button class="btn btn-info btn-sm" data-control="consultarDeudores"><i class="fas fa-sync-alt"></i> Actualizar</button>
         </div>
@@ -440,7 +440,7 @@
             </div>
             <div class="deudores-resumen-item">
                 <div class="numero" id="deu_monto_total">0.00</div>
-                <div class="label">Monto Adeudado (Bs.)</div>
+                <div class="label">Deuda vencida (Bs.)</div>
             </div>
         </div>
         <div style="overflow-x: auto;">
@@ -452,12 +452,12 @@
                         <th>CI</th>
                         <th>Equipo</th>
                         <th>Marca/Modelo</th>
-                        <th>Saldo pendiente</th>
-                        <th>Estado</th>
+                        <th>Cuotas vencidas</th>
+                        <th>Deuda vencida</th>
                     </tr>
                 </thead>
                 <tbody id="deudoresTbody">
-                    <tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">Cargando saldos pendientes...</td></tr>
+                    <tr><td colspan="7" style="text-align:center; color:#888; padding: 30px;">Cargando vencimientos...</td></tr>
                 </tbody>
             </table>
         </div>
