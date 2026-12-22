@@ -151,7 +151,6 @@ const mapearProducto = (p) => ({
     id: p.id, ci: p.ci, cliente: p.cliente, direccion: p.direccion,
     equipo: p.equipo,
         telefono: p.telefono, marcaModelo: p.marca_modelo, imei: p.imei,
-        telefono: p.telefono,
     totalCuotas: p.total_cuotas, fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin,
     cuotaMonto: p.cuota_monto, cuotaInicial: p.cuota_inicial == null ? 0 : p.cuota_inicial,
     montoTotal: p.monto_total, activo: p.activo,

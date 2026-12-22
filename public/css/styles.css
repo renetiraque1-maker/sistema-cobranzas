@@ -143,3 +143,15 @@
             .btn { font-size: 11px; padding: 5px 10px; }
             .modal-content { padding: 10px; }
         }
+/* Boton Recordatorio WhatsApp (Resumen del Cliente) */
+.btn-recordatorio-wa {
+  background: #25D366; color: #fff; border: none;
+  padding: 8px 16px; border-radius: 8px; cursor: pointer;
+  font-weight: 600; font-size: 13px; display: inline-flex;
+  align-items: center; gap: 6px;
+  transition: background 0.2s, transform 0.1s;
+  margin-right: 8px; white-space: nowrap;
+}
+.btn-recordatorio-wa:hover { background: #1da851; transform: translateY(-1px); }
+.btn-recordatorio-wa:active { transform: translateY(0); }
+.btn-recordatorio-wa[disabled] { background: #9aa0a6; cursor: not-allowed; opacity: 0.6; }

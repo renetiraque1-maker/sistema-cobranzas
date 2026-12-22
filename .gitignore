@@ -30,3 +30,5 @@ diagnostico-*.txt
 Supabase Snippet*.csv
 *.csv
 
+
+*.bak

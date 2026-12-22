@@ -525,6 +525,7 @@
                 precioCostoBruto: costoBruto,
                 montoTotal: montoTotal,
                 origenCapital: origen,
+                telefono: document.getElementById('nc_telefono') ? document.getElementById('nc_telefono').value.trim() : '',
                 totalCuotas: totalCuotas,
                 cuotaMonto: cuotaMonto,
                 cuotaInicial: cuotaInicial,
@@ -2767,3 +2768,142 @@ async function generarPDFProformaGlobal() {
     const nombreLimpio = `${modelo.nombre_modelo}_${cliente}`.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g, '_').replace(/^_+|_+$/g, '');
     doc.save(`Proforma_${nombreLimpio || 'Cotizacion'}.pdf`);
 }
+
+// ============================================================
+// Recordatorio de pago por WhatsApp (Resumen del Cliente)
+// ============================================================
+function normalizarTelefonoWA(tel) {
+  if (!tel) return '';
+  var n = String(tel).replace(/\D/g, '');
+  if (!n) return '';
+  if (n.length === 8) return '591' + n;
+  if (n.length === 9 && n.charAt(0) === '0') return '591' + n.slice(1);
+  if (n.length === 11 && n.slice(0, 3) === '591') return n;
+  return n;
+}
+
+function _mesNumeroRecordatorio(str) {
+  if (!str) return 0;
+  var s = String(str).toLowerCase().trim();
+  if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  var first = s.split(/\s+/)[0];
+  var mapa = {
+    enero:1, febrero:2, marzo:3, abril:4, mayo:5, junio:6,
+    julio:7, agosto:8, septiembre:9, setiembre:9, octubre:10, noviembre:11, diciembre:12
+  };
+  return mapa[s] || mapa[first] || 0;
+}
+
+function calcularMesRecordatorio(c) {
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio',
+               'julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var hist = (typeof historialCompleto !== 'undefined' && Array.isArray(historialCompleto)) ? historialCompleto : [];
+  var maxCuota = 0;
+  var mesMax = 0;
+  var anioMax = new Date().getFullYear();
+  var mesInicial = 0;
+  var anioInicial = anioMax;
+
+  for (var i = 0; i < hist.length; i++) {
+    var h = hist[i] || {};
+    var est = String(h.estadoCuota || h.estado_cuota || '').toUpperCase();
+    if (est.indexOf('ANULAD') >= 0 || est.indexOf('CONTADO') >= 0) continue;
+    var mNum = _mesNumeroRecordatorio(h.mes);
+    if (!mNum) continue;
+    var mYearMatch = String(h.fecha || '').match(/(\d{4})/);
+    var yNum = mYearMatch ? parseInt(mYearMatch[1], 10) : anioMax;
+
+    if (est.indexOf('INICIAL') >= 0) {
+      mesInicial = mNum;
+      anioInicial = yNum;
+      continue;
+    }
+    var numMatch = est.match(/(\d+)/);
+    var nCuota = numMatch ? parseInt(numMatch[1], 10) : 0;
+    if (nCuota >= maxCuota) {
+      maxCuota = nCuota;
+      mesMax = mNum;
+      anioMax = yNum;
+    } else if (nCuota === 0 && mNum >= mesMax) {
+      mesMax = mNum;
+      anioMax = yNum;
+    }
+  }
+
+  var baseMes = mesMax || mesInicial;
+  var baseAnio = mesMax ? anioMax : anioInicial;
+
+  if (baseMes) {
+    var nextMes = baseMes + 1;
+    if (nextMes > 12) { nextMes = 1; baseAnio += 1; }
+    return MESES[nextMes - 1] + ' ' + baseAnio;
+  }
+
+  var elMes = document.getElementById('c_mes') || document.getElementById('mes_afectado');
+  if (elMes && elMes.value && elMes.value.trim()) {
+    return elMes.value.trim().toLowerCase();
+  }
+
+  var hoy = new Date();
+  return MESES[hoy.getMonth()] + ' ' + hoy.getFullYear();
+}
+
+function enviarRecordatorioPago() {
+  var c = (typeof datosClienteActual !== 'undefined' && datosClienteActual) ? datosClienteActual : null;
+  if (!c || !c.cliente) { alert('No hay cliente cargado.'); return; }
+
+  var telRaw = c.telefono || c.telefonoCliente || c.celular || c.ci_telefono || '';
+  var tel = (typeof normalizarTelefono === 'function')
+    ? normalizarTelefono(telRaw)
+    : normalizarTelefonoWA(telRaw);
+
+  if (!tel) {
+    alert('Este cliente no tiene telefono registrado. Agregalo en "Editar" antes de enviar el recordatorio.');
+    return;
+  }
+
+  var nombre = (c.cliente || c.nombre || '').trim() || 'estimado cliente';
+
+  var saldo = null;
+  if (typeof historialCompleto !== 'undefined' && Array.isArray(historialCompleto) &&
+      typeof calcularSaldoPendiente === 'function' && c.montoTotal != null) {
+    saldo = calcularSaldoPendiente(historialCompleto, c.montoTotal);
+  } else if (typeof c.saldoPendiente !== 'undefined' && c.saldoPendiente !== null) {
+    saldo = Number(c.saldoPendiente);
+  } else if (typeof c.saldo !== 'undefined' && c.saldo !== null) {
+    saldo = Number(c.saldo);
+  } else {
+    var elSaldo = document.getElementById('resumen_saldo_pendiente');
+    if (elSaldo) {
+      var sm = String(elSaldo.textContent || '').replace(',', '.').match(/-?[\d.]+/);
+      if (sm) saldo = parseFloat(sm[0]);
+    }
+  }
+
+  if (saldo !== null && !isNaN(saldo) && saldo <= 0.009) {
+    if (!confirm('El cliente no tiene saldo pendiente. \u00BFEnviar el recordatorio igual?')) return;
+  }
+
+  var mes = calcularMesRecordatorio(c);
+  var h = new Date().getHours();
+  var saludo = h < 12 ? 'Buenos d\u00EDas' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+
+  var msg =
+    '*INTEGRACI\u00D3N TECNOL\u00D3GICA*\n' +
+    '_Tecnolog\u00EDa a tu alcance, paso a paso_\n\n' +
+    saludo + ', *' + nombre + '*.\n\n' +
+    'Le recordamos que ya se encuentra habilitado el sistema para el pago de su cuota del mes de *' + mes + '*.\n\n' +
+    'De antemano, gracias. ' + String.fromCodePoint(0x1F91D);
+
+  var waUrl = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg);
+  window.open(waUrl, '_blank', 'noopener');
+}
+
+// Delegacion: funciona aunque el boton se re-renderice al cambiar cliente
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (t && t.closest && t.closest('#btnRecordatorioWA')) {
+    e.preventDefault();
+    enviarRecordatorioPago();
+  }
+});
