@@ -4,7 +4,7 @@
   "description": "Sistema de gestión de cobranzas con autenticación y Supabase",
   "main": "server.js",
   "scripts": {
-    "test": "node tests/m01-ventas-ui.test.cjs && node tests/m02-anulaciones.test.cjs && node tests/c02-verificacion.test.cjs && node tests/c02-app-ui.test.cjs && node tests/c02-csp-estatico.test.cjs && node tests/a01-verificacion.test.cjs && node tests/creditos-reglas.test.cjs && node tests/creditos-ui.test.cjs && node tests/fechas-zona.test.cjs && node tests/recibos-integridad.test.cjs && node tests/ventas-movil.test.cjs && node tests/deudores-vencidos.test.cjs",
+    "test": "node tests/m01-ventas-ui.test.cjs && node tests/m02-anulaciones.test.cjs && node tests/c02-verificacion.test.cjs && node tests/c02-app-ui.test.cjs && node tests/c02-csp-estatico.test.cjs && node tests/a01-verificacion.test.cjs && node tests/whatsapp-recibo.test.cjs && node tests/creditos-reglas.test.cjs && node tests/creditos-ui.test.cjs && node tests/fechas-zona.test.cjs && node tests/recibos-integridad.test.cjs && node tests/ventas-movil.test.cjs && node tests/deudores-vencidos.test.cjs",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "verify": "node --check server.js && node --check db.js && node --check routes/ventas.js && node --check public/js/app.js && node --check public/js/ventas.js && node --check lib/verificacion.js && node --check lib/creditos.js && node --check lib/fechas.js && npm test"

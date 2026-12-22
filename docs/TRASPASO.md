@@ -1187,3 +1187,13 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - Pruebas: se actualizaron las simulaciones de las tres RPC a la regla de caja; `tests/creditos-reglas.test.cjs` tiene 3 pruebas nuevas (resumen no negativo, Alta con Reinversión usando cobros, Capital Abonado sigue bloqueado). `npm run verify` → **71/71**.
 - Los retiros de prueba registrados (5 × Bs10) siguen restando Bs50 del disponible; no se eliminaron ni reclasificaron.
 - Publicado en `b68add3` (`main` y `origin/main`). Render ya sirve las etiquetas nuevas y `/resumen-financiero` sin sesión responde 401. No se hizo una prueba autenticada del reporte en producción; la lectura por PostgREST y la prueba de las RPC sí se hicieron contra la base real.
+
+## Actualización 2026-12-22 — WhatsApp con mensaje corto y enlace firmado del comprobante
+
+- El botón de WhatsApp descargaba el PDF, esperaba 2 segundos y abría un texto largo que pedía “adjunte el archivo PDF”. Ahora **no descarga el PDF ni pide adjuntos**: abre WhatsApp inmediatamente con un mensaje corto y el enlace firmado del recibo. El botón **PDF** sigue independiente y sin cambios.
+- Mensaje nuevo: saludo al cliente, monto pagado y una frase “Consulta su comprobante aquí:” seguida del enlace; cierra con “Constancia digital de pago.” Ya no enumera recibo, mes, estado ni fecha, porque esos datos están en la página de verificación.
+- **Enlace corto:** `rutaVerificacionRecibo(id)` ahora devuelve `/r/<id-base36>.<firma>`, donde la firma es un HMAC-SHA256 truncado a 128 bits codificado en base64url. Antes devolvía `/verificar/<id>?firma=<64hex>`. El frontend valida que la ruta sea propia y la convierte a URL absoluta con el origen actual.
+- **Compatibilidad:** los QR ya impresos y los enlaces largos anteriores siguen funcionando porque `/verificar/:id?firma=...` se conserva. Ambos caminos comparten el mismo limitador de intentos y la misma constancia. Los QR nuevos usan el enlace corto porque consumen `verificacion_path`.
+- **Vista previa:** la página firmada ahora incluye Open Graph/Twitter para WhatsApp: título `Pago verificado | Recibo N° …`, descripción de marca e imagen `public/og-pago-verificado.png` (PNG 1200×630, ~175 KB, sin datos personales). La imagen se sirve público sin sesión y la URL absoluta usa `PUBLIC_BASE_URL` o el dominio de producción.
+- Pruebas: `tests/a01-verificacion.test.cjs` sube a 10 (firma corta, manipulación, compatibilidad del enlace largo, metadatos OG y dimensiones de la imagen). Nuevo `tests/whatsapp-recibo.test.cjs` (3): mensaje corto con enlace, sin PDF ni adjuntos; rechazo de enlaces ausentes o ajenos; teléfono sin formato y compatibilidad con ruta larga. `npm run verify` → **76/76**.
+- No se modificó la base de datos, PDFs, recibos ni teléfonos.

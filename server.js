@@ -9,7 +9,7 @@ const path = require('path');
 const rateLimit = require('express-rate-limit');
 const { createClient } = require('@supabase/supabase-js');
 const { supabaseAdmin, SUPABASE_URL, SUPABASE_ANON_KEY } = require('./db');
-const { firmaValidaRecibo, rutaVerificacionRecibo } = require('./lib/verificacion');
+const { firmaValidaRecibo, rutaVerificacionRecibo, idDesdeTokenRecibo } = require('./lib/verificacion');
 const { validarPlanCredito, redondear2, mesesVencidosImpagos } = require('./lib/creditos');
 const {
     interpretarUTC, normalizarUTC, fechaLocalISO
@@ -17,6 +17,7 @@ const {
 
 // Alias para compatibilidad con rutas existentes
 const supabase = supabaseAdmin;
+const SITIO_PUBLICO = (process.env.PUBLIC_BASE_URL || 'https://sistema-cobranzas-gy7v.onrender.com').replace(/\/+$/, '');
 
 const app = express();
 // ────────────────────────────────────────────────────────
@@ -618,6 +619,92 @@ function paginaVerificacionInvalida() {
     </html>`;
 }
 
+async function responderVerificacionRecibo(res, id) {
+    // Solo un enlace firmado llega hasta aquí. Mostramos la constancia completa.
+    const { data, error } = await supabase.from('cobranzas')
+        .select('id, num_recibo, cliente, ci, cuota, estado_cuota, fecha').eq('id', id).single();
+    if (error || !data) return res.status(404).send(paginaVerificacionInvalida());
+
+    const fecha = interpretarUTC(data.fecha);
+    const fechaLocal = !fecha
+        ? '—'
+        : fecha.toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
+    const titulo = 'Pago verificado | Recibo N° ' + data.num_recibo;
+    const descripcion = 'Integración Tecnológica · Consulta la constancia digital de tu pago.';
+    const urlPagina = SITIO_PUBLICO + rutaVerificacionRecibo(id);
+    const urlImagen = SITIO_PUBLICO + '/og-pago-verificado.png?v=1';
+
+    res.send(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${escapeHtml(titulo)}</title>
+            <meta name="description" content="${escapeHtml(descripcion)}">
+            <meta name="theme-color" content="#0F766E">
+            <link rel="canonical" href="${escapeHtml(urlPagina)}">
+            <meta property="og:type" content="website">
+            <meta property="og:locale" content="es_BO">
+            <meta property="og:site_name" content="Integración Tecnológica">
+            <meta property="og:title" content="${escapeHtml(titulo)}">
+            <meta property="og:description" content="${escapeHtml(descripcion)}">
+            <meta property="og:url" content="${escapeHtml(urlPagina)}">
+            <meta property="og:image" content="${escapeHtml(urlImagen)}">
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="630">
+            <meta property="og:image:alt" content="Pago Verificado · Integración Tecnológica">
+            <meta name="twitter:card" content="summary_large_image">
+            <meta name="twitter:title" content="${escapeHtml(titulo)}">
+            <meta name="twitter:description" content="${escapeHtml(descripcion)}">
+            <meta name="twitter:image" content="${escapeHtml(urlImagen)}">
+            <style>
+                body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f8f8; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+                .card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 400px; text-align: center; border-top: 6px solid #0F766E; }
+                .icon { font-size: 50px; margin-bottom: 10px; }
+                h1 { color: #0F766E; font-size: 22px; margin-bottom: 5px; }
+                .subtitle { color: #64748B; font-size: 14px; margin-bottom: 25px; }
+                .data-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
+                .data-row:last-child { border-bottom: none; }
+                .label { font-weight: bold; color: #0F4C5C; }
+                .value { color: #334155; }
+                .footer { margin-top: 30px; font-size: 11px; color: #94A3B8; }
+            </style>
+        </head>
+        <body>
+            <div class="card">
+                <div class="icon">✅</div>
+                <h1>Pago Verificado</h1>
+                <div class="subtitle">Integración Tecnológica</div>
+
+                <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${escapeHtml(data.num_recibo)}</span></div>
+                <div class="data-row"><span class="label">Cliente:</span> <span class="value">${escapeHtml(data.cliente)}</span></div>
+                <div class="data-row"><span class="label">C.I.:</span> <span class="value">${escapeHtml(data.ci)}</span></div>
+                <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${escapeHtml(data.cuota)} Bs.</span></div>
+                <div class="data-row"><span class="label">Estado:</span> <span class="value">${escapeHtml(data.estado_cuota)}</span></div>
+                <div class="data-row"><span class="label">Fecha:</span> <span class="value">${escapeHtml(fechaLocal)}</span></div>
+
+                <div class="footer">Este comprobante es válido como constancia de pago.</div>
+            </div>
+        </body>
+        </html>
+    `);
+}
+
+// Enlace corto nuevo: /r/<id-base36>.<firma-128bits>
+app.get('/r/:token', verificacionLimiter, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const id = idDesdeTokenRecibo(req.params.token);
+        if (!id) return res.status(404).send(paginaVerificacionInvalida());
+        await responderVerificacionRecibo(res, id);
+    } catch (err) {
+        console.error('Error al verificar el recibo');
+        if (!res.headersSent) res.status(500).send('<h1>Error al verificar el recibo</h1>');
+    }
+});
+
+// Compatibilidad con los QR impresos antes del enlace corto.
 app.get('/verificar/:id', verificacionLimiter, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -627,59 +714,10 @@ app.get('/verificar/:id', verificacionLimiter, async (req, res) => {
         }
         const id = Number(idTexto);
         if (!Number.isSafeInteger(id)) return res.status(404).send(paginaVerificacionInvalida());
-
-        // Solo un enlace firmado (el del QR) llega hasta aquí. Mostramos la
-        // constancia completa, igual que antes, para que el cliente la entienda.
-        const { data, error } = await supabase.from('cobranzas')
-            .select('id, num_recibo, cliente, ci, cuota, estado_cuota, fecha').eq('id', id).single();
-        if (error || !data) return res.status(404).send(paginaVerificacionInvalida());
-
-        const fecha = interpretarUTC(data.fecha);
-        const fechaLocal = !fecha
-            ? '—'
-            : fecha.toLocaleString('es-BO', { timeZone: 'America/La_Paz' });
-
-        res.send(`
-            <!DOCTYPE html>
-            <html lang="es">
-            <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>Verificación de Pago</title>
-                <style>
-                    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f8f8; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-                    .card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 400px; text-align: center; border-top: 6px solid #0F766E; }
-                    .icon { font-size: 50px; margin-bottom: 10px; }
-                    h1 { color: #0F766E; font-size: 22px; margin-bottom: 5px; }
-                    .subtitle { color: #64748B; font-size: 14px; margin-bottom: 25px; }
-                    .data-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
-                    .data-row:last-child { border-bottom: none; }
-                    .label { font-weight: bold; color: #0F4C5C; }
-                    .value { color: #334155; }
-                    .footer { margin-top: 30px; font-size: 11px; color: #94A3B8; }
-                </style>
-            </head>
-            <body>
-                <div class="card">
-                    <div class="icon">✅</div>
-                    <h1>Pago Verificado</h1>
-                    <div class="subtitle">Integración Tecnológica</div>
-
-                    <div class="data-row"><span class="label">Recibo N°:</span> <span class="value">${escapeHtml(data.num_recibo)}</span></div>
-                    <div class="data-row"><span class="label">Cliente:</span> <span class="value">${escapeHtml(data.cliente)}</span></div>
-                    <div class="data-row"><span class="label">C.I.:</span> <span class="value">${escapeHtml(data.ci)}</span></div>
-                    <div class="data-row"><span class="label">Monto:</span> <span class="value" style="font-weight:bold; color:#0F766E;">${escapeHtml(data.cuota)} Bs.</span></div>
-                    <div class="data-row"><span class="label">Estado:</span> <span class="value">${escapeHtml(data.estado_cuota)}</span></div>
-                    <div class="data-row"><span class="label">Fecha:</span> <span class="value">${escapeHtml(fechaLocal)}</span></div>
-
-                    <div class="footer">Este comprobante es válido como constancia de pago.</div>
-                </div>
-            </body>
-            </html>
-        `);
+        await responderVerificacionRecibo(res, id);
     } catch (err) {
         console.error('Error al verificar el recibo');
-        res.status(500).send('<h1>Error al verificar el recibo</h1>');
+        if (!res.headersSent) res.status(500).send('<h1>Error al verificar el recibo</h1>');
     }
 });
 

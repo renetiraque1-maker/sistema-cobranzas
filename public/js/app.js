@@ -75,6 +75,37 @@
         });
         return `${partes.hour}:${partes.minute}`;
     }
+    // Enlace firmado del recibo (el mismo del QR). Solo se aceptan rutas
+    // propias de verificación para no abrir dominios ajenos desde el mensaje.
+    function enlaceVerificacionAbsoluto(item, origen = window.location.origin) {
+        const ruta = String(item && item.verificacion_path || '').trim();
+        const rutaCorta = /^\/r\/[1-9a-z][0-9a-z]{0,12}\.[A-Za-z0-9_-]{22}$/;
+        const rutaAnterior = /^\/verificar\/[1-9]\d{0,15}\?firma=[a-fA-F0-9]{64}$/;
+        if (!rutaCorta.test(ruta) && !rutaAnterior.test(ruta)) return '';
+        try {
+            const base = new URL(origen);
+            const url = new URL(ruta, base);
+            return url.origin === base.origin ? url.href : '';
+        } catch (_) {
+            return '';
+        }
+    }
+    function construirMensajeWhatsApp(item, enlace) {
+        const cliente = String(item.cliente || 'cliente')
+            .replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim() || 'cliente';
+        const monto = Number(item.cuota);
+        const montoTexto = Number.isFinite(monto) ? monto.toFixed(2) : String(item.cuota || '').trim();
+        return [
+            '*INTEGRACIÓN TECNOLÓGICA*',
+            `Hola, *${cliente}* 👋`,
+            '',
+            `Gracias por su pago de *Bs ${montoTexto}*.`,
+            'Consulta su comprobante aquí:',
+            enlace,
+            '',
+            '_Constancia digital de pago._'
+        ].join('\n');
+    }
     // Logo incrustado en Base64 para PDFs
     const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."; // (Aquí va tu string gigante de base64)
 
@@ -2069,48 +2100,31 @@
         doc.save(`Recibo_${item.num_recibo || '000'}_${item.cliente.replace(/\s+/g, '_')}.pdf`);
     }
 
-        async function enviarWhatsApp(itemStr) {
+    async function enviarWhatsApp(itemStr) {
         try {
             const item = JSON.parse(itemStr);
-
-            // 1. Generar y descargar el PDF
-            if (typeof generarPDF === 'function') {
-                await generarPDF(itemStr);
+            const enlace = enlaceVerificacionAbsoluto(item);
+            if (!enlace) {
+                alert('No se pudo obtener el enlace de verificación del recibo. Recargá el historial e intentá nuevamente.');
+                return;
             }
-
-            // 2. Armar el mensaje
-            let textoMensaje = '*INTEGRACIÓN TECNOLÓGICA*\n';
-            textoMensaje += '_Tecnología a tu alcance, paso a paso_\n\n';
-            textoMensaje += 'Hola *' + (item.cliente || 'Cliente') + '*, le saludamos de Integración Tecnológica.\n\n';
-            textoMensaje += 'Le enviamos el comprobante de su pago:\n';
-            textoMensaje += '*Recibo N°:* ' + (item.num_recibo || '000000') + '\n';
-            textoMensaje += '*Monto Pagado:* ' + (item.cuota || 0) + ' Bs.\n';
-            textoMensaje += '*Mes:* ' + (item.mes || '-') + '\n';
-            textoMensaje += '*Estado:* ' + (item.estadoCuota || '-') + '\n';
-            textoMensaje += '*Fecha:* ' + new Date(item.fecha).toLocaleDateString('es-BO', { timeZone: 'America/La_Paz' }) + '\n\n';
-            textoMensaje += '📎 *Por favor, adjunte el archivo PDF que se acaba de descargar.*\n\n';
-            textoMensaje += '_¡Muchas gracias por su preferencia!_';
-
+            const textoMensaje = construirMensajeWhatsApp(item, enlace);
             const textoCodificado = encodeURIComponent(textoMensaje);
-            
-            // 3. Formatear Teléfono
             let telefono = item.telefono || item.tel || item.celular || '';
-            telefono = String(telefono).replace(/\D/g, ''); // Quitar espacios/guiones
-
-            // 4. Abrir WhatsApp con retraso para no bloquear la descarga
-            setTimeout(function() {
-                let urlWA = '';
-                if (telefono && telefono.length >= 7) {
-                    // Si es un número de 8 dígitos (Bolivia), agregamos el 591
-                    if (telefono.length === 8) telefono = '591' + telefono;
-                    urlWA = 'https://wa.me/' + telefono + '?text=' + textoCodificado;
-                } else {
-                    // Si no hay teléfono, abre la lista de contactos
-                    urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
-                }
-                window.open(urlWA, '_blank');
-            }, 2000); // 2 segundos de espera para que termine de bajar el PDF
-
+            telefono = String(telefono).replace(/\D/g, '');
+            let urlWA = '';
+            if (telefono && telefono.length >= 7) {
+                if (telefono.length === 8) telefono = '591' + telefono;
+                urlWA = 'https://wa.me/' + telefono + '?text=' + textoCodificado;
+            } else {
+                urlWA = 'https://api.whatsapp.com/send?text=' + textoCodificado;
+            }
+            // Sin descarga ni espera: el clic abre WhatsApp directamente con el
+            // enlace corto; el PDF sigue disponible en su botón aparte.
+            const ventana = window.open(urlWA, '_blank');
+            if (!ventana) {
+                alert('No se pudo abrir WhatsApp. Habilitá las ventanas emergentes e intentá nuevamente.');
+            }
         } catch (e) {
             console.error('Error en WhatsApp:', e);
             alert('Error al procesar el mensaje de WhatsApp.');

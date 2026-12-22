@@ -106,6 +106,15 @@ test('A-01: la firma HMAC detecta manipulación y no sirve para otro id', () => 
   assert.equal(verificacion.firmaValidaRecibo(recibo.id, alterada), false);
   assert.equal(verificacion.firmaValidaRecibo(recibo.id, 'no-es-hex'), false);
   assert.equal(verificacion.firmaValidaRecibo(recibo.id, undefined), false);
+  // Enlace corto nuevo: HMAC de 128 bits e ID en base36. El enlace largo sigue
+  // disponible para los QR ya impresos.
+  const token = verificacion.crearTokenRecibo(recibo.id);
+  assert.match(token, /^[1-9a-z][0-9a-z]{0,12}\.[A-Za-z0-9_-]{22}$/);
+  assert.equal(verificacion.idDesdeTokenRecibo(token), recibo.id);
+  const tokenAlterado = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A');
+  assert.equal(verificacion.idDesdeTokenRecibo(tokenAlterado), null);
+  assert.equal(verificacion.idDesdeTokenRecibo('no-es-un-token'), null);
+  assert.equal(verificacion.firmaValidaRecibo(recibo.id, verificacion.crearFirmaRecibo(recibo.id)), true);
 });
 
 test('A-01: /verificar sin firma (links viejos incluidos) devuelve 404 y no consulta la base', async () => {
@@ -139,6 +148,13 @@ test('A-01: con firma válida muestra la constancia completa que reconoce el cli
   assert.equal(html.includes('C.I.:'), true);
   assert.equal(html.includes('Recibo N°:'), true);
   assert.equal(html.includes('••••'), false, 'La constancia ya no debe estar enmascarada');
+  // Vista previa de WhatsApp: título, descripción e imagen de marca.
+  assert.match(html, /property="og:title" content="Pago verificado \| Recibo N° 000151"/);
+  assert.match(html, /property="og:image" content="https:\/\/sistema-cobranzas-gy7v\.onrender\.com\/og-pago-verificado\.png\?v=1"/);
+  assert.match(html, /property="og:image:width" content="1200"/);
+  assert.match(html, /property="og:image:height" content="630"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /property="og:url" content="https:\/\/sistema-cobranzas-gy7v\.onrender\.com\/r\/[0-9a-z]+\.[A-Za-z0-9_-]{22}"/);
   // Se consultan los campos de la constancia completa.
   assert.equal(consultas.length, 1);
   assert.equal(consultas[0].tabla, 'cobranzas');
@@ -153,7 +169,9 @@ test('A-01: firma alterada, ausente o de otro id devuelve 404 antes de consultar
     base + '/verificar/' + recibo.id + '?firma=' + alterada,
     base + '/verificar/' + recibo.id + '?firma=',
     base + '/verificar/' + (recibo.id + 1) + '?firma=' + firma,
-    base + '/verificar/no-numerico?firma=' + firma
+    base + '/verificar/no-numerico?firma=' + firma,
+    base + '/r/tokeninvalido',
+    base + verificacion.rutaVerificacionRecibo(recibo.id).replace(/\.[^.]+$/, '.' + 'A'.repeat(22))
   ];
   for (const url of intentos) {
     const r = await fetch(url);
@@ -184,7 +202,7 @@ test('A-01: el historial autenticado entrega verificacion_path firmado y el enla
   assert.equal(datos.length, 1);
   const firmado = datos[0].verificacion_path;
   assert.equal(typeof firmado, 'string');
-  assert.match(firmado, /^\/verificar\/9001\?firma=[a-f0-9]{64}$/);
+  assert.match(firmado, /^\/r\/[0-9a-z]+\.[A-Za-z0-9_-]{22}$/);
   assert.equal(firmado, verificacion.rutaVerificacionRecibo(recibo.id));
 
   const r2 = await fetch(base + firmado);
@@ -193,6 +211,26 @@ test('A-01: el historial autenticado entrega verificacion_path firmado y el enla
   assert.match(html, /Pago Verificado/);
   assert.equal(html.includes('Ana Pérez Secreta'), true);
   assert.equal(html.includes('7654321'), true);
+});
+
+test('A-01: el enlace largo anterior sigue funcionando para los QR ya impresos', async () => {
+  const legado = base + '/verificar/' + recibo.id + '?firma=' + verificacion.crearFirmaRecibo(recibo.id);
+  const r = await fetch(legado);
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /Pago Verificado/);
+  assert.ok(html.includes('000151'));
+});
+
+test('A-01: la imagen de vista previa de WhatsApp existe, mide 1200x630 y se sirve sin sesión', async () => {
+  const r = await fetch(base + '/og-pago-verificado.png?v=1');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type') || '', /^image\/png/);
+  const bytes = Buffer.from(await r.arrayBuffer());
+  assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(bytes.readUInt32BE(16), 1200);
+  assert.equal(bytes.readUInt32BE(20), 630);
+  assert.ok(bytes.length < 5 * 1024 * 1024, 'WhatsApp admite imágenes de hasta 5 MB');
 });
 
 test('A-01: el QR del recibo usa verificacion_path y ya no arma el enlace con num_recibo', () => {

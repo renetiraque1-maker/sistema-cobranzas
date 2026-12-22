@@ -87,6 +87,7 @@ function cargarApp() {
     document: documentObj,
     localStorage,
     console,
+    URL,
     URLSearchParams,
     setTimeout,
     clearTimeout,
