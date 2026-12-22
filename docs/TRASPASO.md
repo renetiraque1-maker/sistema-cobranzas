@@ -1017,3 +1017,23 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `npm run verify` ya no llama al inexistente `_verify-sistema.ps1`: ejecuta `node --check` sobre `server.js`, `db.js`, `routes/ventas.js`, `public/js/app.js`, `public/js/ventas.js` y las utilidades `lib/verificacion.js`, `lib/creditos.js`, `lib/fechas.js`, y después `npm test`.
 - Se eliminó `npm run fix`, que apuntaba al inexistente `_fix-sistema.ps1` y no tenía una reparación automática segura. M-04 sigue parcial porque falta cobertura de todos los flujos y pruebas autenticadas; la suite actual es de 61 pruebas.
 - Verificado: `npm run verify` → sintaxis OK y **61/61** pruebas. Publicado en `79f7463` (`main` y `origin/main`).
+
+## Actualización 2026-12-21 — Ventas de Repuestos: zoom y ancho en celular
+
+### Problema reproducido
+- La vista `/ventas.html` se veía reducida y cortaba parte del encabezado en un celular. Se midió con Chrome DevTools en emulación móvil real (viewport móvil, no una ventana angosta de escritorio) usando una copia local de la vista con datos de muestra y sin sesión ni acceso a Supabase.
+- Antes del arreglo: a un viewport de **360 px** el layout se estiraba a **454 px** (`innerWidth=454`, `scrollWidth=454`); a **390 px** seguía en 454 px. El culpable era `.user-info` (correo, rol y botones sin salto de línea) y los botones de salida que llegaban hasta `right=454`. El navegador móvil reduce entonces toda la página para que entre ese ancho extra: por eso se veía como un zoom raro y se cortaban Cobranzas, Salir y la última pestaña.
+- Además, el `meta viewport` tenía `maximum-scale=1.0` (bloqueaba el zoom táctil) y los campos tenían 14 px (13.33 px en la cantidad); en iPhone enfocar un campo de menos de 16 px dispara zoom automático.
+
+### Corrección aplicada
+- `public/ventas.html`: viewport `width=device-width, initial-scale=1.0`, sin `maximum-scale` ni `user-scalable`.
+- `public/css/ventas.css`:
+  - `.user-info` permite salto de línea y el correo se puede partir; en móvil ocupa el ancho propio.
+  - En ≤980 px, todos los `input`, `select`, `textarea` y la cantidad del carrito miden 16 px.
+  - En ≤600 px el encabezado se apila, se reducen rellenos, el catálogo usa una columna, la cantidad mide 60 px y las pestañas se ajustan para entrar las cuatro; controles táctiles usan `touch-action: manipulation`. Se agrega `text-size-adjust: 100%`.
+
+### Verificación
+- Después: a **360 px** y **390 px**, `innerWidth = clientWidth = scrollWidth = 360/390`, sin elementos fuera del viewport en Punto de Venta, Historial, Inventario ni Reportes. Las cuatro pestañas quedan visibles en 360 px (`scrollWidth=clientWidth=360`).
+- Los 14 controles medidos (búsqueda, cliente, CI, teléfono, notas, filtros, fechas, categoría y cantidad) quedaron en **16 px**. El viewport ya no tiene límites de escala.
+- Capturas locales ignoradas por Git: `_backup_auditoria-20261219-152013/ventas-mobile-{360,390}-{antes,despues,final}.png`. La prueba es con Chromium móvil emulado y HTML de muestra; falta confirmación en un iPhone/Android real.
+- Nueva prueba de regresión: `tests/ventas-movil.test.cjs` (3 pruebas: viewport, 16 px y encabezado/pestañas). `npm run verify` → **64/64**.
