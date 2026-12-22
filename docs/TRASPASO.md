@@ -1109,7 +1109,7 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
   3. si un mes tiene saldo a favor, lo usa para cubrir los meses descubiertos más antiguos;
   4. devuelve cada mes pendiente con su monto.
 - Se excluyen del calendario los recibos `CUOTA INICIAL` y `PAGO AL CONTADO`. `GET /deudores` ahora consulta también `mes` y `estado_cuota` y envía `pagosRegulares` al helper.
-- La deuda vencida total no cambia; su desglose mensual ahora coincide con los meses realmente cubiertos. 
+- La deuda vencida total no cambia; su desglose mensual ahora coincide con los meses realmente cubiertos.
 
 ### Resultado real al 21-dic-2026 (solo lectura, sin cambios de datos)
 - **0124 — Diciembre 2026: Bs68.00**
@@ -1127,3 +1127,4 @@ Inventario en tiempo real verificado end-to-end (stock 10 → venta 2 → 8 → 
 - `tests/creditos-reglas.test.cjs`: desglose por Mes Afectado con casos de referencia, Daniela (julio), Norberto (junio), Candela (diciembre Bs341), Javier (octubre+diciembre), doble pago de diciembre que cubre noviembre, pago parcial y pago por adelantado.
 - `tests/deudores-vencidos.test.cjs`: fixtures con `mes` y dos créditos adicionales que reproducen a Daniela y Norberto; verifican `mesesAdeudados` reales.
 - `npm run verify` → **68/68**. No se modificaron datos en Supabase.
+- Publicado en `3111471` (`main` y `origin/main`). El backend corregido usa ahora `mes` y `estado_cuota` de cada recibo; el modal ya mostraba `mesesAdeudados`, así que el cambio se refleja al recargar una vez que Render aplique el commit.
