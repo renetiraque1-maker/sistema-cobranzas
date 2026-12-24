@@ -58,7 +58,7 @@ app.use(helmet({
             styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
             fontSrc: ["'self'", "data:", "https://cdnjs.cloudflare.com"],
             imgSrc: ["'self'", "data:", "blob:", "https://ui-avatars.com"],
-            connectSrc: ["'self'", supabaseHttpUrl.origin, supabaseWsOrigin],
+            connectSrc: ["'self'", supabaseHttpUrl.origin, supabaseWsOrigin, "https://cdnjs.cloudflare.com"],
             frameSrc: ["'self'", "blob:", "data:"],
             workerSrc: ["'self'", "blob:"],
             manifestSrc: ["'self'"]
@@ -467,13 +467,33 @@ app.post('/retirar-ganancia', authenticate, authorize(['SUPER_USUARIO']), async 
 app.post('/admin/create-user', authenticate, authorize(['SUPER_USUARIO']), async (req, res) => {
     const { email, password, role } = req.body;
     if (!email || !password || !role) return res.status(400).json({ error: 'Faltan campos' });
-    if (!['USUARIO','SUPER_USUARIO'].includes(role)) return res.status(400).json({ error: 'Rol inválido' });
-    if (password.length < 8) return res.status(400).json({ error: 'Contraseña mínimo 8 caracteres' });
+    if (!['USUARIO','SUPER_USUARIO','VENTAS'].includes(role)) return res.status(400).json({ error: 'Rol invalido' });
+    if (password.length < 8) return res.status(400).json({ error: 'Contrasena minimo 8 caracteres' });
     try {
         const { data: nu, error: ce } = await supabaseAdmin.auth.admin.createUser({
             email, password, email_confirm: true
         });
-        if (ce) return res.status(500).json({ error: ce.message });
+        if (ce) {
+            if (ce.code === 'email_exists' || ce.code === 'user_already_exists' || /already been registered/i.test(ce.message || '')) {
+                let userId = null;
+                let page = 1, perPage = 100;
+                while (true) {
+                    const { data: list, error: le } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+                    if (le) return res.status(500).json({ error: le.message });
+                    const found = list.users.find(u => u.email === email);
+                    if (found) { userId = found.id; break; }
+                    if (list.users.length < perPage) break;
+                    page++;
+                }
+                if (!userId) return res.status(500).json({ error: 'Usuario existente no encontrado' });
+                const { error: pe } = await supabaseAdmin
+                    .from('profiles')
+                    .upsert([{ id: userId, email, role }], { onConflict: 'id' });
+                if (pe) return res.status(500).json({ error: pe.message });
+                return res.json({ mensaje: 'Rol actualizado', user: { id: userId, email }, role });
+            }
+            return res.status(500).json({ error: ce.message });
+        }
         const { error: pe } = await supabaseAdmin.from('profiles').insert([{ id: nu.user.id, email, role }]);
         if (pe) {
             await supabaseAdmin.auth.admin.deleteUser(nu.user.id);
