@@ -394,7 +394,7 @@
     tbody.innerHTML = rows.map(v => {
       const admin = esAdmin();
       const superR = esSuper();
-      const vendedor = admin ? (v.vendedor_email || '-') : '-';
+      const vendedor = admin ? (v.vendedor_email || '-') : (state.email || '-');
       return `
         <tr>
           <td data-label="N&deg; Venta"><strong>${escapeHtml(v.numero_venta)}</strong></td>
