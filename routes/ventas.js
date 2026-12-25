@@ -252,6 +252,24 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
       const { data, error } = await query;
       if (error) return res.status(500).json({ error: error.message });
 
+      // P-Historial: incluir items (productos) para mostrar que se vendio en cada venta.
+      let itemsByVenta = {};
+      try {
+        const ventaIds = (data || []).map(v => v.id).filter(Boolean);
+        const CHUNK = 100;
+        for (let i = 0; i < ventaIds.length; i += CHUNK) {
+          const chunk = ventaIds.slice(i, i + CHUNK);
+          const { data: itemsData } = await supabaseAdmin
+            .from('v_venta_items')
+            .select('venta_id, producto_nombre, cantidad')
+            .in('venta_id', chunk);
+          (itemsData || []).forEach(it => {
+            if (!itemsByVenta[it.venta_id]) itemsByVenta[it.venta_id] = [];
+            itemsByVenta[it.venta_id].push({ producto_nombre: it.producto_nombre, cantidad: it.cantidad });
+          });
+        }
+      } catch (e) { /* si falla, el historial sigue sin productos */ }
+
       // Si es admin (SUPER/USUARIO), traer profiles para mostrar nombre de vendedor
       let profilesMap = {};
       if (esAdminRole(req.user.role)) {
@@ -270,7 +288,8 @@ module.exports = function createVentasRouter({ authenticate, authorize }) {
           pagado,
           saldo: 0,
           puede_anular: puedeAnular(req.user.role, v),
-          vendedor_email: esAdminRole(req.user.role) && v.usuario_id && profilesMap[v.usuario_id] ? profilesMap[v.usuario_id].email : null
+          vendedor_email: esAdminRole(req.user.role) && v.usuario_id && profilesMap[v.usuario_id] ? profilesMap[v.usuario_id].email : null,
+          items: itemsByVenta[v.id] || []
         };
       });
       res.json(rows);

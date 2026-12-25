@@ -215,3 +215,59 @@ body {
   .modal { padding: 16px; }
   .btn, .tab-btn, .cat-btn, .btn-salir, .prod-card { touch-action: manipulation; }
 }
+
+
+/* Historial en celular: cada venta como tarjeta apilada */
+@media (max-width: 600px) {
+  #histTable thead { display: none; }
+  #histTable { border-collapse: separate; border-spacing: 0; }
+  #histBody tr {
+    display: block;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.05);
+  }
+  #histBody tr:hover td { background: transparent; }
+  #histBody td {
+    display: block;
+    position: relative;
+    padding: 6px 0 6px 42%;
+    border-bottom: 1px dashed #eef2f7;
+    text-align: left;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    min-height: 22px;
+  }
+  #histBody td:last-child { border-bottom: none; }
+  #histBody td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 38%;
+    font-weight: 700;
+    font-size: 11px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+  }
+  #histBody td[data-label="Acciones"] {
+    padding: 8px 0 0 0;
+    border-bottom: none;
+  }
+  #histBody td[data-label="Acciones"]::before {
+    position: static;
+    display: block;
+    width: auto;
+    margin-bottom: 6px;
+  }
+  #histBody td[data-label="Acciones"] button { margin: 0 6px 6px 0; }
+  #histBody td[colspan="8"] {
+    padding: 10px 0;
+    text-align: center;
+  }
+  #histBody td[colspan="8"]::before { content: none; }
+}

@@ -371,22 +371,40 @@
     } catch (e) { toast('Error historial: ' + e.message, 'err'); }
   }
 
+  function resumenProductos(items) {
+    if (!Array.isArray(items) || !items.length) return '<span style="color:#94a3b8;">-</span>';
+    const map = {};
+    items.forEach(it => {
+      const name = String(it.producto_nombre || '').trim();
+      if (!name) return;
+      const qty = Number(it.cantidad) || 1;
+      map[name] = (map[name] || 0) + qty;
+    });
+    const rawParts = Object.keys(map).map(name => name + (map[name] > 1 ? ' (x' + map[name] + ')' : ''));
+    if (!rawParts.length) return '<span style="color:#94a3b8;">-</span>';
+    const max = 3;
+    const display = rawParts.slice(0, max).map(p => escapeHtml(p)).join(', ');
+    const extra = rawParts.length > max ? ' <small style="color:#64748b;">+' + (rawParts.length - max) + '</small>' : '';
+    return '<span>' + display + extra + '</span>';
+  }
+
   function renderHistorial(rows) {
     const tbody = $('histBody');
-    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;">Sin ventas</td></tr>'; return; }
+    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;">Sin ventas</td></tr>'; return; }
     tbody.innerHTML = rows.map(v => {
       const admin = esAdmin();
       const superR = esSuper();
       const vendedor = admin ? (v.vendedor_email || '-') : '-';
       return `
         <tr>
-          <td><strong>${escapeHtml(v.numero_venta)}</strong></td>
-          <td>${fmtFecha(v.fecha)}</td>
-          <td>${escapeHtml(v.cliente_nombre)}${v.cliente_ci ? ' <small style="color:#64748b;">(' + escapeHtml(v.cliente_ci) + ')</small>' : ''}</td>
-          <td>${escapeHtml(vendedor)}</td>
-          <td>${fmtBs(v.total)}</td>
-          <td><span class="estado-tag estado-${escapeHtml(v.estado || '')}">${escapeHtml(v.estado || '')}</span></td>
-          <td>
+          <td data-label="N&deg; Venta"><strong>${escapeHtml(v.numero_venta)}</strong></td>
+          <td data-label="Fecha">${fmtFecha(v.fecha)}</td>
+          <td data-label="Cliente">${escapeHtml(v.cliente_nombre)}${v.cliente_ci ? ' <small style="color:#64748b;">(' + escapeHtml(v.cliente_ci) + ')</small>' : ''}</td>
+          <td data-label="Vendedor">${escapeHtml(vendedor)}</td>
+          <td data-label="Productos">${resumenProductos(v.items)}</td>
+          <td data-label="Total">${fmtBs(v.total)}</td>
+          <td data-label="Estado"><span class="estado-tag estado-${escapeHtml(v.estado || '')}">${escapeHtml(v.estado || '')}</span></td>
+          <td data-label="Acciones">
             <button class="btn btn-azul btn-sm" data-ventas-accion="ver-detalle" data-id="${v.id}">Ver</button>
             ${v.estado === 'pendiente' && admin ? `<button class="btn btn-primary btn-sm" data-ventas-accion="modal-aprobar" data-id="${v.id}" data-num="${escapeHtml(v.numero_venta || '')}" data-total="${Number(v.total)}">Aprobar</button>` : ''}
             ${v.puede_anular ? `<button class="btn btn-rojo btn-sm" data-ventas-accion="modal-anular" data-id="${v.id}">Anular</button>` : ''}
@@ -407,15 +425,17 @@
     const grupos = {};
     pendientes.forEach(v => {
       const uid = v.usuario_id || 'sin_asignar';
-      if (!grupos[uid]) grupos[uid] = { email: v.vendedor_email || '(sin email)', ids: [], total: 0 };
+      if (!grupos[uid]) grupos[uid] = { email: v.vendedor_email || '(sin email)', ids: [], total: 0, items: [] };
       grupos[uid].ids.push(v.id);
       grupos[uid].total += Number(v.total || 0);
+      if (Array.isArray(v.items)) grupos[uid].items.push(...v.items);
     });
 
     list.innerHTML = Object.values(grupos).map(g => `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:#fef3c7;border-radius:10px;margin-bottom:8px;flex-wrap:wrap;gap:10px;">
         <div>
           <strong>Vendedor:</strong> ${escapeHtml(g.email)}<br>
+          <div style="margin-top:4px;font-size:0.9em;color:#64748b;"><strong>Productos:</strong> ${resumenProductos(g.items)}</div>
           <strong>${g.ids.length} venta(s) pendiente(s)</strong> · Total a rendir: <strong style="color:#059669;">${fmtBs(g.total)}</strong>
         </div>
         <button class="btn btn-primary" data-ventas-accion="aprobar-lote" data-email="${escapeHtml(g.email || '')}" data-ids="${g.ids.join(',')}" data-total="${g.total}">
